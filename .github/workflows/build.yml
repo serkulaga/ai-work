@@ -1,4 +1,5 @@
 # Tests every push. For a version tag such as v0.3.0 it also publishes a release with the installer.
+# On Intel, because GitHub's Apple silicon Macs can be out for hours, and nobody tests Intel by hand.
 name: Build
 
 on:
@@ -12,14 +13,14 @@ permissions:
 
 jobs:
   unit-tests:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - run: swift test
 
   app-tests:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -27,7 +28,7 @@ jobs:
       - run: python3 scripts/test-app.py
 
   installer:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
