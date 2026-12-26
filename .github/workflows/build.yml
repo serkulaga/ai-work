@@ -1,0 +1,62 @@
+# Tests every push. For a version tag such as v0.3.0 it also publishes a release with the app.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test
+
+  app-tests:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift build
+      - run: python3 scripts/test-app.py
+
+  app:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build for Apple silicon and Intel
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"; fi
+          ARCHS="arm64 x86_64" ./scripts/make-app-bundle.sh
+          codesign --verify --strict "build/AI Work.app"
+          ditto -c -k --keepParent "build/AI Work.app" AI-Work.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AI-Work
+          path: AI-Work.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [unit-tests, app-tests, app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: AI-Work
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" AI-Work.zip --verify-tag --title "AI Work ${GITHUB_REF_NAME#v}" --generate-notes \
+            --notes "For macOS 13 or later, on Apple silicon and Intel. [How to install](https://github.com/$GH_REPO#install)"

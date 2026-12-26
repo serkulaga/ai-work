@@ -1,5 +1,6 @@
 #!/bin/bash
 # Builds "build/AI Work.app" from the SwiftPM product and signs it. No paid Apple Developer account is needed.
+# ARCHS="arm64 x86_64" builds for both kinds of Mac (needs Xcode). The default is only this one.
 # Uses an "Apple Development" certificate if there is one, otherwise signs ad hoc. SIGN_IDENTITY overrides it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -7,8 +8,10 @@ cd "$(dirname "$0")/.."
 BUNDLE_ID="${BUNDLE_ID:-io.github.aiwork.app}"
 VERSION="${VERSION:-0.2.0}"
 
-swift build -c release --product AIWork
-BIN_DIR="$(swift build -c release --show-bin-path)"
+FLAGS=(-c release)
+for arch in ${ARCHS:-}; do FLAGS+=(--arch "$arch"); done
+swift build "${FLAGS[@]}" --product AIWork
+BIN_DIR="$(swift build "${FLAGS[@]}" --show-bin-path)"
 
 APP="build/AI Work.app"
 rm -rf "$APP"

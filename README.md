@@ -12,11 +12,23 @@ A macOS menu bar app that keeps the Mac awake while Claude Code works, and lets 
 
 ## Install
 
+Needs macOS 13 or later and Claude Code. In Terminal:
+
 ```sh
-make install
+curl -fL https://github.com/serkulaga/ai-work/releases/latest/download/AI-Work.zip -o /tmp/AI-Work.zip
+ditto -xk /tmp/AI-Work.zip /Applications
+open "/Applications/AI Work.app"
 ```
 
-Needs macOS 13 or later, Xcode or the Command Line Tools, and Claude Code. The app opens in the menu bar:
+To update, quit AI Work and run the same commands. To remove it, remove its permissions in Settings, quit it and
+delete it from Applications.
+
+If you download the zip in a browser, macOS blocks the first start, because the app isn't notarized by Apple.
+Try to open it once, then click **Open Anyway** in System Settings > Privacy & Security.
+
+To build it yourself, run `make install` in a copy of this repository. That needs Xcode or the Command Line Tools.
+
+The app opens in the menu bar:
 
 | Icon | Meaning |
 |---|---|
@@ -62,6 +74,8 @@ crashes, open it again, or run `sudo pmset -a disablesleep 0`.
 - Plan usage is what Claude Code saved last. Claude Code rarely updates it, so AI Work runs `claude -p "/usage"`
   when you open the panel and the numbers are 5 minutes old. While Claude works it does that every 10 minutes,
   unless the usage warning is off. It uses no tokens. The panel shows the time of the numbers.
+- Refreshing plan usage and continuing tasks need the `claude` command, not only the VS Code extension or the
+  Claude app.
 - The app only reads Claude's files: the status files in `~/.claude/sessions`, the end of stopped sessions
   and the usage in `~/.claude.json`. It sends nothing itself, but the `/usage` command makes Claude Code ask
   Anthropic. These files are not a documented interface, so a Claude Code update can break the detection.
@@ -77,3 +91,13 @@ make run    # build and open it from build/
 `Sources/AIWorkCore` holds the decisions and has no system calls. `Sources/AIWork` reads the Mac and Claude's
 files, acts, and shows the windows. The design is in
 [docs/superpowers/specs](docs/superpowers/specs/2026-12-26-ai-work-design.md).
+
+GitHub runs the tests on every push. A version tag also builds the app and publishes it as a release:
+
+```sh
+git tag v0.3.0 && git push origin v0.3.0
+```
+
+## License
+
+[MIT](LICENSE). AI Work is an independent project and isn't made or endorsed by Anthropic.
