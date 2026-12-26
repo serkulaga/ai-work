@@ -18,8 +18,9 @@ struct RunningProcess {
 }
 
 /// Runs a tool and waits for it. Returns the exit code and everything it printed.
+/// - Parameter timeout: ends the tool after this many seconds.
 @discardableResult
-func runTool(_ path: String, _ arguments: [String], directory: String? = nil, environment: [String: String]? = nil) -> (code: Int32, output: String) {
+func runTool(_ path: String, _ arguments: [String], directory: String? = nil, environment: [String: String]? = nil, timeout: TimeInterval? = nil) -> (code: Int32, output: String) {
     let process = Process()
     let pipe = Pipe()
     process.executableURL = URL(fileURLWithPath: path)
@@ -33,6 +34,9 @@ func runTool(_ path: String, _ arguments: [String], directory: String? = nil, en
         try process.run()
     } catch {
         return (-1, error.localizedDescription)
+    }
+    if let timeout {
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { if process.isRunning { process.terminate() } }
     }
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()

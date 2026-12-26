@@ -59,15 +59,17 @@ crashes, open it again, or run `sudo pmset -a disablesleep 0`.
   a **Keep waiting** button, and the time can be changed.
 - A continued task runs in the background (`claude agents` lists it). If its window is still open, Claude
   Code continues in a copy. It still stops for approvals, and the folder must already be trusted.
-- Plan usage is what Claude Code saved last, so it can be old. The panel shows its time.
+- Plan usage is what Claude Code saved last. Claude Code rarely updates it, so AI Work runs `claude -p "/usage"`
+  when you open the panel and the numbers are 5 minutes old. While Claude works it does that every 10 minutes,
+  unless the usage warning is off. It uses no tokens. The panel shows the time of the numbers.
 - The app only reads Claude's files: the status files in `~/.claude/sessions`, the end of stopped sessions
-  and the usage in `~/.claude.json`. It sends nothing. These files are not a documented interface, so a
-  Claude Code update can break the detection.
+  and the usage in `~/.claude.json`. It sends nothing itself, but the `/usage` command makes Claude Code ask
+  Anthropic. These files are not a documented interface, so a Claude Code update can break the detection.
 
 ## Development
 
 ```sh
-make test   # unit tests, then the real app in 23 situations with a pretend Mac and pretend Claude files
+make test   # unit tests, then the real app in 27 situations with a pretend Mac and pretend Claude files
 make run    # build and open it from build/
 .build/debug/AIWork --pictures /tmp/pictures   # pictures of every window with sample data
 ```

@@ -63,3 +63,25 @@ public struct PlanUsage: Equatable, Sendable {
         return formatter.date(from: text)
     }
 }
+
+/// Decides when to have Claude Code get new numbers. It rarely does that on its own.
+public struct UsageRefresh: Sendable {
+    public enum Reason: Sendable {
+        case panelOpened
+        /// For the usage warning, which should come on time while nobody looks.
+        case working
+
+        var oldest: TimeInterval { self == .panelOpened ? 300 : 600 }
+    }
+
+    private var lastTry: Date?
+
+    public init() {}
+
+    /// `true` if the numbers are too old. A try counts even if it fails, or it would be repeated every few seconds.
+    public mutating func begin(_ reason: Reason, fetchedAt: Date?, now: Date) -> Bool {
+        if let last = [fetchedAt, lastTry].compactMap({ $0 }).max(), now.timeIntervalSince(last) < reason.oldest { return false }
+        lastTry = now
+        return true
+    }
+}

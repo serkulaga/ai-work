@@ -103,4 +103,25 @@ final class ClaudeTests: XCTestCase {
         XCTAssertEqual(detector.update(usage: usage, threshold: 90, now: now), [])
         XCTAssertEqual(detector.update(usage: usage, threshold: 60, now: now).count, 1, "the week, once the limit is lower")
     }
+
+    func testAsksForNewUsageWhenTheNumberIsOld() {
+        func asks(_ reason: UsageRefresh.Reason, age: TimeInterval?) -> Bool {
+            var refresh = UsageRefresh()
+            return refresh.begin(reason, fetchedAt: age.map { now.addingTimeInterval(-$0) }, now: now)
+        }
+        XCTAssertFalse(asks(.panelOpened, age: 299))
+        XCTAssertTrue(asks(.panelOpened, age: 300))
+        XCTAssertFalse(asks(.working, age: 599))
+        XCTAssertTrue(asks(.working, age: 600))
+        XCTAssertTrue(asks(.panelOpened, age: nil), "Claude Code never saved a number")
+    }
+
+    func testAFailedUsageRefreshIsNotRepeatedAtOnce() {
+        var refresh = UsageRefresh()
+        let old = now.addingTimeInterval(-9000)
+        XCTAssertTrue(refresh.begin(.working, fetchedAt: old, now: now))
+        XCTAssertFalse(refresh.begin(.working, fetchedAt: old, now: now.addingTimeInterval(5)))
+        XCTAssertFalse(refresh.begin(.panelOpened, fetchedAt: old, now: now.addingTimeInterval(299)))
+        XCTAssertTrue(refresh.begin(.panelOpened, fetchedAt: old, now: now.addingTimeInterval(300)))
+    }
 }

@@ -47,6 +47,8 @@ final class AppModel: ObservableObject {
     private let defaults: UserDefaults
     private var engine = SleepEngine()
     private var events = EventDetector()
+    private var usageRefresh = UsageRefresh()
+    private var isRefreshingUsage = false
     private var snapshot = ClaudeSnapshot()
     private var keptWaiting: [String: Date] = [:]
     private var closedReport: LidReport?
@@ -119,6 +121,22 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func panelOpened() {
+        read()
+        if settings.showUsage { refreshUsage(.panelOpened) }
+    }
+
+    private func refreshUsage(_ reason: UsageRefresh.Reason) {
+        guard hasRead, !isRefreshingUsage, usageRefresh.begin(reason, fetchedAt: snapshot.usage?.fetchedAt, now: Date()) else { return }
+        isRefreshingUsage = true
+        Task {
+            let result = await Task.detached { UsageRefresher.refresh() }.value
+            isRefreshingUsage = false
+            if !result.ok { NSLog("AI Work: could not refresh the plan usage: %@", result.message) }
+            read()
+        }
+    }
+
     // MARK: Every few seconds
 
     private func policy(working: Bool) -> SleepPolicy {
@@ -153,6 +171,7 @@ final class AppModel: ObservableObject {
         wakeAllowed = control.canWake
         sleepIsOffElsewhere = !lidAllowed && PowerMonitor.isSleepDisabled()
         notify(now: now)
+        if working > 0 && settings.usageWarning > 0 { refreshUsage(.working) }
 
         if output.sleep { sleepNow() }
     }

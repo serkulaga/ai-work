@@ -22,13 +22,14 @@ is doing and says when it needs the user.
 | Admin rights? | One sudoers file for each permission, with exact commands | One password instead of one for each change. No helper to install. |
 | How does it sleep? | `pmset sleepnow` | Idle sleep may be off in macOS, so letting go isn't enough. |
 | After a plan limit? | `claude --bg --resume <id>` one minute after the reset, only for chosen tasks by default | It costs usage, so the user decides. |
+| Where does plan usage come from? | `~/.claude.json`, refreshed with `claude -p "/usage"` when the panel opens or while Claude works | Claude Code can leave the saved numbers unchanged for hours. Asking Anthropic directly would need the user's login token. |
 
 ## Parts
 
 - `AIWorkCore`: pure logic. `SleepPolicy` turns rules and state into what to hold. `SleepEngine` decides when
   to warn and sleep. `ClaudeSession`, `LimitPause` and `PlanUsage` parse Claude's files. `EventDetector` finds
   what is worth a notification. `PanelText` writes the panel.
-- `AIWork`: `PowerMonitor` and `ClaudeReader` read, `SleepControl` and `TaskResumer` act, `AppModel` connects
+- `AIWork`: `PowerMonitor` and `ClaudeReader` read, `SleepControl`, `TaskResumer` and `UsageRefresher` act, `AppModel` connects
   them every 5 seconds, the rest is windows.
 
 ## When something fails
@@ -37,6 +38,7 @@ is doing and says when it needs the user.
 - The lid permission is missing or refused: the lid-closed rules act as Normal sleep, and the panel says so.
 - `disablesleep` stayed on after a crash: the next start corrects it, or offers a button without the permission.
 - A task couldn't continue: a notification with Claude Code's own message. There is no second try.
+- The usage refresh failed: the panel keeps the old numbers with their time. The next try is 5 or 10 minutes later.
 - The session went on without the app before the reset: nothing is continued.
 
 ## Tests

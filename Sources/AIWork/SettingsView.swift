@@ -112,7 +112,7 @@ struct ClaudeSettings: View {
             } header: {
                 Text("Found on this Mac")
             } footer: {
-                note("AI Work reads Claude's status files in ~/.claude and the usage saved in ~/.claude.json. It checks the end of a stopped session for a limit message. It sends nothing.")
+                note("AI Work reads Claude's status files in ~/.claude and the usage saved in ~/.claude.json. It checks the end of a stopped session for a limit message. AI Work itself sends nothing. To keep the usage current, it runs Claude Code's /usage command, which asks Anthropic and uses no tokens.")
             }
         }
         .settingsForm()

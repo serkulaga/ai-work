@@ -11,7 +11,7 @@ CWD, SESSION = "/tmp/some.project", "11111111-2222-3333-4444-555555555555"
 class Run:
     """One copy of the app. Settings default to: sleep right after the work ends."""
 
-    def __init__(self, root, mac=None, settings=None, claude="busy", minutes=10, limit_in=None, usage=None, dead=False):
+    def __init__(self, root, mac=None, settings=None, claude="busy", minutes=10, limit_in=None, usage=None, usage_age=0, dead=False):
         self.root = pathlib.Path(root)
         self.state = {"idleSeconds": 9999, "batteryPercent": 80, "permissions": ["lid", "wake"], **(mac or {})}
         self.worker = subprocess.Popen(["/bin/sleep", "120"])  # stands in for Claude's process
@@ -21,7 +21,7 @@ class Run:
         self.set_mac()
         self.write("settings.json", {"sleepDelayMinutes": 0, **(settings or {})})
         if usage:
-            self.write(".claude.json", {"cachedUsageUtilization": {"fetchedAtMs": time.time() * 1000, "utilization": {
+            self.write(".claude.json", {"cachedUsageUtilization": {"fetchedAtMs": (time.time() - usage_age) * 1000, "utilization": {
                 "five_hour": {"utilization": usage, "resets_at": self.iso(3600)}, "seven_day": {"utilization": 10, "resets_at": self.iso(9e4)}}}})
         entry = {"type": "assistant"}
         if limit_in:
@@ -178,6 +178,30 @@ def stuck_session_does_not_hold_the_mac(run):
 
 def high_usage_notifies(run):
     run(usage=93).expect("notify Plan usage is at 93%")
+
+def asks_for_new_usage_once_while_working(run):
+    r = run(usage=20, usage_age=3600)
+    r.expect("refresh usage")
+    r.wait()
+    assert r.actions.count("refresh usage") == 1, r.actions
+
+def does_not_ask_for_usage_that_is_new(run):
+    r = run(usage=20)
+    r.expect(DISABLE)
+    r.wait()
+    r.never("refresh usage")
+
+def does_not_ask_for_usage_while_idle(run):
+    r = run(claude="idle", usage=20, usage_age=3600)
+    r.expect(SLEEP)
+    r.wait()
+    r.never("refresh usage")
+
+def does_not_ask_for_usage_with_the_warning_off(run):
+    r = run(usage=20, usage_age=3600, settings={"usageWarning": 0})
+    r.expect(DISABLE)
+    r.wait()
+    r.never("refresh usage")
 
 def continues_after_the_limit(run):
     r = run(claude="idle", limit_in=4, settings={"afterLimit": "all", "sleepDelayMinutes": 5})

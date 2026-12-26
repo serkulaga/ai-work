@@ -46,13 +46,9 @@ enum SessionOpener {
     }
 }
 
-/// Continues a session that a plan limit stopped.
-enum TaskResumer {
-    static let prompt = "The plan limit has reset. Continue where you stopped."
-
-    /// Claude Code continues it in the background, with the permissions it always has: it still stops for approvals.
-    static func resume(sessionID: String, cwd: String) -> (ok: Bool, message: String) {
-        if TestMode.record("resume \(sessionID) in \(cwd)") { return (true, "") }
+/// Claude Code's command line tool.
+enum ClaudeTool {
+    static func run(_ arguments: [String], directory: String, timeout: TimeInterval? = nil) -> (ok: Bool, message: String) {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let folders = ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"]
         guard let claude = folders.map({ "\($0)/claude" }).first(where: FileManager.default.isExecutableFile) else {
@@ -61,7 +57,28 @@ enum TaskResumer {
         // An app opened from Finder has a bare PATH, and Claude's own tools need more.
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
         environment["PATH"] = (folders + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]).joined(separator: ":")
-        let result = runTool(claude, ["--bg", "--resume", sessionID, prompt], directory: cwd, environment: environment)
+        let result = runTool(claude, arguments, directory: directory, environment: environment, timeout: timeout)
         return (result.code == 0, result.output.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}
+
+/// Has Claude Code ask Anthropic for the plan usage. It saves the numbers where `ClaudeReader` finds them.
+enum UsageRefresher {
+    /// Uses no tokens. Safe mode leaves out the user's hooks, plugins and MCP servers, which would only slow it down.
+    static func refresh() -> (ok: Bool, message: String) {
+        if TestMode.record("refresh usage") { return (true, "") }
+        return ClaudeTool.run(["-p", "/usage", "--safe-mode", "--strict-mcp-config", "--no-session-persistence"],
+                              directory: FileManager.default.temporaryDirectory.path, timeout: 60)
+    }
+}
+
+/// Continues a session that a plan limit stopped.
+enum TaskResumer {
+    static let prompt = "The plan limit has reset. Continue where you stopped."
+
+    /// Claude Code continues it in the background, with the permissions it always has: it still stops for approvals.
+    static func resume(sessionID: String, cwd: String) -> (ok: Bool, message: String) {
+        if TestMode.record("resume \(sessionID) in \(cwd)") { return (true, "") }
+        return ClaudeTool.run(["--bg", "--resume", sessionID, prompt], directory: cwd)
     }
 }

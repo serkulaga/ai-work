@@ -35,7 +35,7 @@ final class StatusItem: NSObject {
         if popover.isShown {
             popover.performClose(nil)
         } else {
-            model.read()
+            model.panelOpened()
             Alerts.comeForward()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
