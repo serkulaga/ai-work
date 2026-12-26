@@ -1,4 +1,4 @@
-# Tests every push. For a version tag such as v0.3.0 it also publishes a release with the app.
+# Tests every push. For a version tag such as v0.3.0 it also publishes a release with the installer.
 name: Build
 
 on:
@@ -26,7 +26,7 @@ jobs:
       - run: swift build
       - run: python3 scripts/test-app.py
 
-  app:
+  installer:
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -34,17 +34,27 @@ jobs:
       - name: Build for Apple silicon and Intel
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"; fi
-          ARCHS="arm64 x86_64" ./scripts/make-app-bundle.sh
-          codesign --verify --strict "build/AI Work.app"
-          ditto -c -k --keepParent "build/AI Work.app" AI-Work.zip
+          ./scripts/make-installer.sh
+      - name: Install it, then install it again as an update
+        run: |
+          app="/Applications/AI Work.app"
+          sudo installer -pkg build/AI-Work.pkg -target /
+          sleep 5; first="$(pgrep -x AIWork)"
+          sudo installer -pkg build/AI-Work.pkg -target /
+          sleep 5; second="$(pgrep -x AIWork)"
+          echo "opened as $first, then as $second"
+          [[ "$first" != "$second" && "$(ps -o user= -p "$second" | xargs)" == "$USER" ]]
+          codesign --verify --strict "$app"
+          [[ -z "$(find "$app" -name '._*')" ]]
+          [[ "$(lipo -archs "$app/Contents/MacOS/AIWork" | wc -w | xargs)" == 2 ]]
       - uses: actions/upload-artifact@v7
         with:
           name: AI-Work
-          path: AI-Work.zip
+          path: build/AI-Work.pkg
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [unit-tests, app-tests, app]
+    needs: [unit-tests, app-tests, installer]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -58,5 +68,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" AI-Work.zip --verify-tag --title "AI Work ${GITHUB_REF_NAME#v}" --generate-notes \
-            --notes "For macOS 13 or later, on Apple silicon and Intel. [How to install](https://github.com/$GH_REPO#install)"
+          gh release create "$GITHUB_REF_NAME" AI-Work.pkg --verify-tag --title "AI Work ${GITHUB_REF_NAME#v}" --generate-notes \
+            --notes "Download AI-Work.pkg and open it. For macOS 13 or later, on Apple silicon and Intel. [How to install](https://github.com/$GH_REPO#install)"

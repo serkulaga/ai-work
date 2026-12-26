@@ -1,0 +1,8 @@
+#!/bin/bash
+# An open copy has to quit before it is replaced. It turns normal sleep back on, so give it time for that.
+/usr/bin/pkill -x AIWork
+for _ in {1..50}; do
+    /usr/bin/pgrep -x AIWork >/dev/null || break
+    /bin/sleep 0.2
+done
+exit 0

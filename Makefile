@@ -1,12 +1,13 @@
 APP := build/AI Work.app
 INSTALLED := /Applications/AI Work.app
 
-.PHONY: help build test quit app run install uninstall clean
+.PHONY: help build test quit app installer run install uninstall clean
 
 help:
 	@echo "make install   - build the app, copy it to /Applications and open it"
 	@echo "make run       - build the app and open it from build/"
 	@echo "make test      - all tests (needs Xcode, not only the Command Line Tools)"
+	@echo "make installer - build/AI-Work.pkg, for other Macs (needs Xcode)"
 	@echo "make uninstall - quit the app and remove it from /Applications"
 	@echo "make clean"
 
@@ -24,6 +25,9 @@ quit:
 
 app:
 	./scripts/make-app-bundle.sh
+
+installer:
+	./scripts/make-installer.sh
 
 run: app quit
 	open "$(APP)"

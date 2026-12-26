@@ -1,0 +1,7 @@
+#!/bin/bash
+# Opens the app for the person at the Mac: this script runs as root. $2 is the folder the app was installed in.
+user="$(/usr/bin/stat -f %Su /dev/console)"
+if [[ "$user" != root && "$user" != loginwindow ]]; then
+    /bin/launchctl asuser "$(/usr/bin/id -u "$user")" /usr/bin/sudo -u "$user" /usr/bin/open "$2/AI Work.app"
+fi
+exit 0

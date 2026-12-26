@@ -12,19 +12,21 @@ A macOS menu bar app that keeps the Mac awake while Claude Code works, and lets 
 
 ## Install
 
-Needs macOS 13 or later and Claude Code. In Terminal:
+Needs macOS 13 or later and Claude Code.
+
+1. Download [AI-Work.pkg](https://github.com/serkulaga/ai-work/releases/latest/download/AI-Work.pkg) and open it.
+2. macOS blocks it, because it isn't notarized by Apple. Click **Done**, then **Open Anyway** in
+   System Settings > Privacy & Security.
+3. Follow the installer. It asks for your admin password, puts AI Work in Applications and opens it.
+
+A download from Terminal isn't blocked:
 
 ```sh
-curl -fL https://github.com/serkulaga/ai-work/releases/latest/download/AI-Work.zip -o /tmp/AI-Work.zip
-ditto -xk /tmp/AI-Work.zip /Applications
-open "/Applications/AI Work.app"
+curl -fL https://github.com/serkulaga/ai-work/releases/latest/download/AI-Work.pkg -o /tmp/AI-Work.pkg && open /tmp/AI-Work.pkg
 ```
 
-To update, quit AI Work and run the same commands. To remove it, remove its permissions in Settings, quit it and
+To update, install the new version the same way. To remove AI Work, remove its permissions in Settings, quit it and
 delete it from Applications.
-
-If you download the zip in a browser, macOS blocks the first start, because the app isn't notarized by Apple.
-Try to open it once, then click **Open Anyway** in System Settings > Privacy & Security.
 
 To build it yourself, run `make install` in a copy of this repository. That needs Xcode or the Command Line Tools.
 
@@ -92,7 +94,7 @@ make run    # build and open it from build/
 files, acts, and shows the windows. The design is in
 [docs/superpowers/specs](docs/superpowers/specs/2026-12-26-ai-work-design.md).
 
-GitHub runs the tests on every push. A version tag also builds the app and publishes it as a release:
+GitHub runs the tests on every push. A version tag also builds the installer and publishes it as a release:
 
 ```sh
 git tag v0.3.0 && git push origin v0.3.0
