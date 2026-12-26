@@ -1,0 +1,42 @@
+APP := build/AI Work.app
+INSTALLED := /Applications/AI Work.app
+
+.PHONY: help build test quit app run install uninstall clean
+
+help:
+	@echo "make install   - build the app, copy it to /Applications and open it"
+	@echo "make run       - build the app and open it from build/"
+	@echo "make test      - all tests (needs Xcode, not only the Command Line Tools)"
+	@echo "make uninstall - quit the app and remove it from /Applications"
+	@echo "make clean"
+
+build:
+	swift build
+
+test: build
+	swift test
+	python3 scripts/test-app.py
+
+# The app turns normal sleep back on when it quits. Wait for that.
+quit:
+	-@pkill -x AIWork
+	@while pgrep -x AIWork >/dev/null; do sleep 0.2; done
+
+app:
+	./scripts/make-app-bundle.sh
+
+run: app quit
+	open "$(APP)"
+
+install: app quit
+	rm -rf "$(INSTALLED)"
+	ditto "$(APP)" "$(INSTALLED)"
+	open "$(INSTALLED)"
+
+# Turn off Start at login in the app first.
+uninstall: quit
+	rm -rf "$(INSTALLED)"
+	@if ls /etc/sudoers.d/ai-work-* >/dev/null 2>&1; then echo "Removing the permissions needs your password."; sudo rm -f /etc/sudoers.d/ai-work-lid /etc/sudoers.d/ai-work-wake; fi
+
+clean:
+	rm -rf .build build

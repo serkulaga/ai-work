@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Runs the debug build of AI Work in many situations at once, each with a pretend Mac and pretend Claude files,
+and checks what the app would do. It never changes how this Mac sleeps. Run `swift build` first."""
+import datetime, json, os, pathlib, subprocess, sys, tempfile, threading, time
+
+APP = pathlib.Path(__file__).resolve().parent.parent / ".build/debug/AIWork"
+SLEEP, DISABLE, ENABLE = "pmset sleepnow", "sudo pmset -a disablesleep 1", "sudo pmset -a disablesleep 0"
+CWD, SESSION = "/tmp/some.project", "11111111-2222-3333-4444-555555555555"
+
+
+class Run:
+    """One copy of the app. Settings default to: sleep right after the work ends."""
+
+    def __init__(self, root, mac=None, settings=None, claude="busy", minutes=10, limit_in=None, usage=None, dead=False):
+        self.root = pathlib.Path(root)
+        self.state = {"idleSeconds": 9999, "batteryPercent": 80, "permissions": ["lid", "wake"], **(mac or {})}
+        self.worker = subprocess.Popen(["/bin/sleep", "120"])  # stands in for Claude's process
+        if dead:
+            self.worker.kill()
+            self.worker.wait()
+        self.set_mac()
+        self.write("settings.json", {"sleepDelayMinutes": 0, **(settings or {})})
+        if usage:
+            self.write(".claude.json", {"cachedUsageUtilization": {"fetchedAtMs": time.time() * 1000, "utilization": {
+                "five_hour": {"utilization": usage, "resets_at": self.iso(3600)}, "seven_day": {"utilization": 10, "resets_at": self.iso(9e4)}}}})
+        entry = {"type": "assistant"}
+        if limit_in:
+            entry.update(isApiErrorMessage=True, error="rate_limit", quotaLimits={"resetsAt": int(time.time()) + limit_in})
+        transcript = self.write(f".claude/projects/{CWD.replace('/', '-').replace('.', '-')}/{SESSION}.jsonl", entry)
+        old = time.time() - minutes * 60
+        os.utime(transcript, (old, old))
+        if claude:
+            self.set_claude(claude, minutes)
+        self.app = subprocess.Popen([APP], env={"AIWORK_TEST": str(root), "HOME": str(root), "PATH": "/usr/bin:/bin"},
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+
+    @staticmethod
+    def iso(seconds):
+        return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=seconds)).isoformat()
+
+    def write(self, name, value):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        new = path.with_suffix(".new")
+        new.write_text(json.dumps(value) + "\n")
+        return new.replace(path)
+
+    def set_mac(self, **changes):
+        self.state.update(changes)
+        self.write("mac.json", self.state)
+
+    def set_claude(self, status, minutes=0.0):
+        self.write(f".claude/sessions/{self.worker.pid}.json", {
+            "pid": self.worker.pid, "sessionId": SESSION, "cwd": CWD, "name": "Task", "status": status,
+            "statusUpdatedAt": (time.time() - minutes * 60) * 1000, "entrypoint": "cli", "kind": "interactive", "version": "2.1.0"})
+
+    @property
+    def actions(self):
+        log = self.root / "actions.log"
+        return log.read_text().splitlines() if log.exists() else []
+
+    def wait(self, seconds=2.0, until=None):
+        """Lets the app run. Does what the recorded pmset commands would do to the Mac."""
+        end = time.time() + seconds
+        while time.time() < end and not (until and any(a.startswith(until) for a in self.actions)):
+            changes = [a for a in self.actions if a in (DISABLE, ENABLE)]
+            if changes and self.state.get("sleepDisabled", False) != (changes[-1] == DISABLE):
+                self.set_mac(sleepDisabled=changes[-1] == DISABLE)
+            time.sleep(0.05)
+        assert self.app.poll() is None, f"the app ended: {self.app.stderr.read()[-300:]}"
+
+    def expect(self, *wanted, never=(), seconds=12):
+        for action in wanted:
+            self.wait(seconds, until=action)
+            assert any(a.startswith(action) for a in self.actions), f"no '{action}' in {self.actions}"
+        self.never(*never)
+
+    def never(self, *unwanted):
+        for action in unwanted:
+            assert not any(a.startswith(action) for a in self.actions), f"unexpected '{action}' in {self.actions}"
+
+    def stop(self):
+        for process in (self.app, self.worker):
+            if process.poll() is None:
+                process.terminate()
+        self.app.wait(5)
+
+
+def idle_mac_sleeps(run):
+    r = run(claude="idle")
+    r.expect(SLEEP, never=[DISABLE])
+
+def no_claude_at_all_sleeps(run):
+    run(claude=None).expect(SLEEP)
+
+def crashed_claude_does_not_count(run):
+    run(claude="busy", dead=True).expect(SLEEP, never=[DISABLE])
+
+def working_on_charger_stays_awake_and_quit_restores_sleep(run):
+    r = run()
+    r.expect(DISABLE)
+    r.wait()
+    r.never(SLEEP, ENABLE)
+    r.app.terminate()
+    assert r.app.wait(5) == 0, "did not quit normally"
+    assert r.actions[-1] == ENABLE, r.actions
+
+def sleeps_when_work_ends(run):
+    r = run()
+    r.expect(DISABLE)
+    r.wait()
+    r.set_claude("idle")
+    r.expect("notify Claude finished: Task, 10 min", ENABLE, SLEEP)
+    assert r.actions.index(ENABLE) < r.actions.index(SLEEP), r.actions
+
+def works_with_lid_closed_on_charger(run):
+    r = run()
+    r.expect(DISABLE)
+    r.set_mac(lidClosed=True)
+    r.wait()
+    r.never(SLEEP, ENABLE)
+
+def lid_closed_on_battery_sleeps_while_working(run):
+    r = run(mac={"onBattery": True})
+    r.wait()
+    r.never(SLEEP, DISABLE)  # open lid: awake, and closing it must put the Mac to sleep
+
+def unplugging_with_lid_closed_sleeps(run):
+    r = run()
+    r.expect(DISABLE)
+    r.set_mac(lidClosed=True)
+    r.wait(1)
+    r.set_mac(onBattery=True)
+    r.expect(ENABLE, SLEEP, seconds=20)
+
+def battery_rule_can_be_changed(run):
+    r = run(mac={"onBattery": True}, settings={"rules": {"chargerOpen": "whileWorking", "chargerClosed": "whileWorking", "batteryOpen": "whileWorking", "batteryClosed": "whileWorking"}})
+    r.expect(DISABLE, never=[SLEEP])
+
+def low_battery_sleeps_while_working(run):
+    run(mac={"onBattery": True, "batteryPercent": 15}).expect(SLEEP, never=[DISABLE])
+
+def without_permission_only_lid_open_rules(run):
+    r = run(mac={"permissions": []})
+    r.wait()
+    r.never("sudo", SLEEP)
+
+def always_awake_without_claude(run):
+    r = run(claude="idle", settings={"rules": {"chargerOpen": "always", "chargerClosed": "normal", "batteryOpen": "normal", "batteryClosed": "normal"}})
+    r.wait()
+    r.never(SLEEP, DISABLE)
+
+def video_keeps_the_mac_awake(run):
+    r = run(claude="idle", mac={"otherApps": ["Safari"]})
+    r.wait()
+    r.never(SLEEP)
+
+def someone_at_the_mac_keeps_it_awake(run):
+    r = run(claude="idle", mac={"idleSeconds": 0}, settings={"sleepDelayMinutes": 5})
+    r.wait()
+    r.never(SLEEP, "notify")
+
+def warns_before_sleep(run):
+    run(claude="idle", settings={"sleepDelayMinutes": 1}).expect("notify Sleeping in 1 minute", never=[SLEEP])
+
+def waiting_for_an_answer_notifies_and_sleeps(run):
+    r = run()
+    r.expect(DISABLE)
+    r.set_claude("waiting")
+    r.expect("notify Claude needs you", ENABLE, SLEEP)
+
+def waiting_can_count_as_work(run):
+    r = run(claude="waiting", settings={"waitingCountsAsWork": True})
+    r.expect(DISABLE, never=[SLEEP])
+
+def stuck_session_does_not_hold_the_mac(run):
+    run(minutes=30).expect(SLEEP, never=[DISABLE])
+
+def high_usage_notifies(run):
+    run(usage=93).expect("notify Plan usage is at 93%")
+
+def continues_after_the_limit(run):
+    r = run(claude="idle", limit_in=4, settings={"afterLimit": "all", "sleepDelayMinutes": 5})
+    r.expect(f"resume {SESSION} in {CWD}", "notify Claude is working again", DISABLE, never=[SLEEP])
+    r.wait()
+    assert sum(a.startswith("resume") for a in r.actions) == 1, r.actions
+
+def does_not_continue_unchosen_tasks(run):
+    r = run(claude="idle", limit_in=3, settings={"afterLimit": "chosen", "sleepDelayMinutes": 5})
+    r.wait(7)
+    r.never("resume")
+
+def does_not_continue_what_you_continued(run):
+    r = run(claude="idle", limit_in=4, settings={"afterLimit": "all", "sleepDelayMinutes": 5})
+    r.wait(1.5)
+    r.write(f".claude/projects/-tmp-some-project/{SESSION}.jsonl", {"type": "user"})
+    r.wait(6)
+    r.never("resume")
+
+def does_not_continue_with_lid_closed_on_battery(run):
+    r = run(claude="idle", mac={"onBattery": True, "lidClosed": True}, limit_in=3, settings={"afterLimit": "all", "sleepDelayMinutes": 5})
+    r.wait(6)
+    r.never("resume")
+    r.set_mac(lidClosed=False)
+    r.expect("resume")
+
+
+TESTS = [value for value in list(globals().values()) if getattr(value, "__code__", None) and value.__code__.co_varnames[:1] == ("run",)]
+failures = {}
+
+
+def check(test):
+    with tempfile.TemporaryDirectory() as root:
+        runs = []
+        try:
+            test(lambda **options: runs.append(Run(root, **options)) or runs[-1])
+        except Exception as error:
+            failures[test.__name__] = f"{type(error).__name__}: {error}"
+        finally:
+            for r in runs:
+                r.stop()
+
+
+if __name__ == "__main__":
+    # A few at a time, so that slow starts don't look like failures.
+    slots = threading.Semaphore(8)
+
+    def in_turn(test):
+        with slots:
+            check(test)
+
+    threads = [threading.Thread(target=in_turn, args=(test,)) for test in TESTS]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    for test in TESTS:
+        print("FAIL" if test.__name__ in failures else "ok  ", test.__name__.replace("_", " "), failures.get(test.__name__, ""))
+    print(f"{len(TESTS)} situations, {len(failures)} failed")
+    sys.exit(bool(failures))
