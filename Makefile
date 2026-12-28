@@ -41,6 +41,7 @@ run: app quit
 install: app quit
 	rm -rf "$(INSTALLED)"
 	ditto "$(APP)" "$(INSTALLED)"
+	@if [ "$$(plutil -extract CFBundleIdentifier raw '/Applications/AI Work.app/Contents/Info.plist' 2>/dev/null)" = io.github.aiwork.app ]; then rm -rf '/Applications/AI Work.app'; echo "Removed AI Work, the app's name before 0.3.0"; fi
 	open "$(INSTALLED)"
 
 # Turn off Start at login in the app first.

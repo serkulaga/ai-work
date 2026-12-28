@@ -1,4 +1,9 @@
 #!/bin/bash
+# Before 0.3.0 the app was called AI Work. Removes that copy, but not another app with the same name.
+if [[ "$(/usr/bin/plutil -extract CFBundleIdentifier raw "/Applications/AI Work.app/Contents/Info.plist" 2>/dev/null)" == io.github.aiwork.app ]]; then
+    /bin/rm -rf "/Applications/AI Work.app"
+fi
+
 # Opens the app for the person at the Mac: this script runs as root. $2 is the folder the app was installed in.
 user="$(/usr/bin/stat -f %Su /dev/console)"
 if [[ "$user" != root && "$user" != loginwindow ]]; then
