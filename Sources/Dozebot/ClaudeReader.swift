@@ -1,4 +1,4 @@
-import AIWorkCore
+import DozebotCore
 import Foundation
 
 struct SessionInfo: Sendable {

@@ -38,20 +38,20 @@ jobs:
           ./scripts/make-installer.sh
       - name: Install it, then install it again as an update
         run: |
-          app="/Applications/AI Work.app"
-          sudo installer -pkg build/AI-Work.pkg -target /
-          sleep 5; first="$(pgrep -x AIWork)"
-          sudo installer -pkg build/AI-Work.pkg -target /
-          sleep 5; second="$(pgrep -x AIWork)"
+          app="/Applications/Dozebot.app"
+          sudo installer -pkg build/Dozebot.pkg -target /
+          sleep 5; first="$(pgrep -x Dozebot)"
+          sudo installer -pkg build/Dozebot.pkg -target /
+          sleep 5; second="$(pgrep -x Dozebot)"
           echo "opened as $first, then as $second"
           [[ "$first" != "$second" && "$(ps -o user= -p "$second" | xargs)" == "$USER" ]]
           codesign --verify --strict "$app"
           [[ -z "$(find "$app" -name '._*')" ]]
-          [[ "$(lipo -archs "$app/Contents/MacOS/AIWork" | wc -w | xargs)" == 2 ]]
+          [[ "$(lipo -archs "$app/Contents/MacOS/Dozebot" | wc -w | xargs)" == 2 ]]
       - uses: actions/upload-artifact@v7
         with:
-          name: AI-Work
-          path: build/AI-Work.pkg
+          name: Dozebot
+          path: build/Dozebot.pkg
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -63,11 +63,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: AI-Work
+          name: Dozebot
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" AI-Work.pkg --verify-tag --title "AI Work ${GITHUB_REF_NAME#v}" --generate-notes \
-            --notes "Download AI-Work.pkg and open it. For macOS 13 or later, on Apple silicon and Intel. [How to install](https://github.com/$GH_REPO#install)"
+          gh release create "$GITHUB_REF_NAME" Dozebot.pkg --verify-tag --title "Dozebot ${GITHUB_REF_NAME#v}" --generate-notes \
+            --notes "Download Dozebot.pkg and open it. For macOS 13 or later, on Apple silicon and Intel. [How to install](https://github.com/$GH_REPO#install)"

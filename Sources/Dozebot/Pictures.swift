@@ -1,8 +1,8 @@
 #if DEBUG
-import AIWorkCore
+import DozebotCore
 import SwiftUI
 
-/// `AIWork --pictures <folder>` saves pictures of the windows with sample data, to check them without clicking around.
+/// `Dozebot --pictures <folder>` saves pictures of the windows with sample data, to check them without clicking around.
 @MainActor
 enum Pictures {
     static var requestedFolder: URL? {
@@ -32,7 +32,7 @@ enum Pictures {
             let task = PausedTask(name: "", cwd: "", folder: "", resetsAt: reset, isChosen: true)
             let policy = SleepPolicy(rules: SleepRules(), override: .auto, batteryFloor: 20, canControlLid: allowed, working: summary.working > 0)
             model.show(text: PanelText(policy: policy, power: power, sessions: summary, delay: 300, clock: AppModel.clock),
-                       rows: [session("a", "Add sleep rules", "ai-work", "claude-vscode", first, minutes: 22), session("b", "Refactor login form", "web-app", "cli", second, minutes: 3),
+                       rows: [session("a", "Add sleep rules", "dozebot", "claude-vscode", first, minutes: 22), session("b", "Refactor login form", "web-app", "cli", second, minutes: 3),
                               session("c", "Weekly notes with a very long name that does not fit", "notes", "claude-desktop", .idle, minutes: 130)],
                        usage: PlanUsage(fetchedAt: now, fiveHour: .init(percent: percent, resetsAt: reset), week: .init(percent: 62, resetsAt: now.addingTimeInterval(260_000))),
                        report: report, paused: paused ? ["a": task, "b": task] : [:], allowed: allowed)

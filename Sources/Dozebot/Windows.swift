@@ -1,4 +1,4 @@
-import AIWorkCore
+import DozebotCore
 import AppKit
 import Combine
 import SwiftUI
@@ -26,8 +26,8 @@ final class StatusItem: NSObject {
     private func show(_ text: PanelText) {
         item.button?.image = RobotIcon.image(text.robot, size: 18)
         // The shape alone isn't enough for everyone.
-        item.button?.toolTip = "AI Work: \(text.title). \(text.detail)"
-        item.button?.setAccessibilityLabel("AI Work: \(text.title)")
+        item.button?.toolTip = "Dozebot: \(text.title). \(text.detail)"
+        item.button?.setAccessibilityLabel("Dozebot: \(text.title)")
     }
 
     @objc private func toggle() {
@@ -59,7 +59,7 @@ final class Windows {
     func openSetup() {
         let view = SetupView(model: model) { [weak self] in self?.setup?.close() }
         let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-        window.title = "AI Work"
+        window.title = "Dozebot"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         setup = window

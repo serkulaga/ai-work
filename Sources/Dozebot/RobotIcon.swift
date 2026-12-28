@@ -1,4 +1,4 @@
-import AIWorkCore
+import DozebotCore
 import AppKit
 
 /// The robot, drawn on a 24-point grid. A template image, so macOS makes it black or white to match the menu bar.

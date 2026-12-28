@@ -1,4 +1,4 @@
-# AI Work: design
+# Dozebot: design
 
 2026-12-26
 
@@ -26,10 +26,10 @@ is doing and says when it needs the user.
 
 ## Parts
 
-- `AIWorkCore`: pure logic. `SleepPolicy` turns rules and state into what to hold. `SleepEngine` decides when
+- `DozebotCore`: pure logic. `SleepPolicy` turns rules and state into what to hold. `SleepEngine` decides when
   to warn and sleep. `ClaudeSession`, `LimitPause` and `PlanUsage` parse Claude's files. `EventDetector` finds
   what is worth a notification. `PanelText` writes the panel.
-- `AIWork`: `PowerMonitor` and `ClaudeReader` read, `SleepControl`, `TaskResumer` and `UsageRefresher` act, `AppModel` connects
+- `Dozebot`: `PowerMonitor` and `ClaudeReader` read, `SleepControl`, `TaskResumer` and `UsageRefresher` act, `AppModel` connects
   them every 5 seconds, the rest is windows.
 
 ## When something fails
@@ -46,6 +46,6 @@ is doing and says when it needs the user.
 
 ## Tests
 
-- Unit tests for everything in `AIWorkCore`.
+- Unit tests for everything in `DozebotCore`.
 - `scripts/test-app.py` runs the debug app against a pretend Mac and checks the commands it would run.
 - By hand: closing the lid, the password dialog, notifications and waking up at a set time.

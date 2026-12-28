@@ -1,7 +1,7 @@
-import AIWorkCore
+import DozebotCore
 import Foundation
 
-/// `AIWORK_TEST=<folder>` runs a debug build against a pretend Mac and pretend Claude files, see `scripts/test-app.py`.
+/// `DOZEBOT_TEST=<folder>` runs a debug build against a pretend Mac and pretend Claude files, see `scripts/test-app.py`.
 /// Whatever would change the Mac is written to `<folder>/actions.log` instead. A release build has none of this.
 enum TestMode {
     struct Mac: Decodable {
@@ -28,7 +28,7 @@ enum TestMode {
     }
 
     #if DEBUG
-    static let folder = ProcessInfo.processInfo.environment["AIWORK_TEST"].map { URL(fileURLWithPath: $0) }
+    static let folder = ProcessInfo.processInfo.environment["DOZEBOT_TEST"].map { URL(fileURLWithPath: $0) }
     #else
     static let folder: URL? = nil
     #endif

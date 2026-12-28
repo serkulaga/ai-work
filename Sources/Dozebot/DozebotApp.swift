@@ -1,8 +1,9 @@
-import AIWorkCore
+import DozebotCore
 import AppKit
+import ServiceManagement
 
 @main
-enum AIWorkApp {
+enum DozebotApp {
     private static var delegate: AppDelegate?
 
     static func main() {
@@ -35,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.start()
 
         if TestMode.isOn { return }
+        updateStartAtLogin()
         if !UserDefaults.standard.bool(forKey: "setupShown") {
             UserDefaults.standard.set(true, forKey: "setupShown")
             if !SleepControl.has(.lid) { windows.openSetup() }
@@ -42,6 +44,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) { model.stop() }
+
+    /// Before 0.3.0 this was AI Work.app, and macOS would go on looking for that at login. Registering again saves where the app is now.
+    private func updateStartAtLogin() {
+        let service = SMAppService.mainApp
+        guard service.status == .enabled else { return }
+        do { try service.register() } catch { NSLog("Dozebot: start at login: %@", error.localizedDescription) }
+    }
 
     /// `make install` ends the app with a signal. Without this, sleep could stay turned off after it.
     private func quitOnSignals() {

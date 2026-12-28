@@ -60,7 +60,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         do {
             _ = try await center?.requestAuthorization(options: [.alert, .sound])
         } catch {
-            NSLog("AI Work: notifications: %@", error.localizedDescription)
+            NSLog("Dozebot: notifications: %@", error.localizedDescription)
         }
     }
 

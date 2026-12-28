@@ -4,21 +4,21 @@
             "type": "swift",
             "request": "launch",
             "args": [],
-            "cwd": "${workspaceFolder:ai-work}",
-            "name": "Debug AIWork",
-            "target": "AIWork",
+            "cwd": "${workspaceFolder}",
+            "name": "Debug Dozebot",
+            "target": "Dozebot",
             "configuration": "debug",
-            "preLaunchTask": "swift: Build Debug AIWork"
+            "preLaunchTask": "swift: Build Debug Dozebot"
         },
         {
             "type": "swift",
             "request": "launch",
             "args": [],
-            "cwd": "${workspaceFolder:ai-work}",
-            "name": "Release AIWork",
-            "target": "AIWork",
+            "cwd": "${workspaceFolder}",
+            "name": "Release Dozebot",
+            "target": "Dozebot",
             "configuration": "release",
-            "preLaunchTask": "swift: Build Release AIWork"
+            "preLaunchTask": "swift: Build Release Dozebot"
         }
     ]
 }

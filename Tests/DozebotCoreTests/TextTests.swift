@@ -1,4 +1,4 @@
-import AIWorkCore
+import DozebotCore
 import XCTest
 
 final class TextTests: XCTestCase {

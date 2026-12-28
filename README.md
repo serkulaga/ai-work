@@ -1,4 +1,4 @@
-# AI Work
+# Dozebot
 
 A macOS menu bar app that keeps the Mac awake while Claude Code works, and lets it sleep when the work ends.
 
@@ -14,18 +14,18 @@ A macOS menu bar app that keeps the Mac awake while Claude Code works, and lets 
 
 Needs macOS 13 or later and Claude Code.
 
-1. Download [AI-Work.pkg](https://github.com/serkulaga/ai-work/releases/latest/download/AI-Work.pkg) and open it.
+1. Download [Dozebot.pkg](https://github.com/serkulaga/dozebot/releases/latest/download/Dozebot.pkg) and open it.
 2. macOS blocks it, because it isn't notarized by Apple. Click **Done**, then **Open Anyway** in
    System Settings > Privacy & Security.
-3. Follow the installer. It asks for your admin password, puts AI Work in Applications and opens it.
+3. Follow the installer. It asks for your admin password, puts Dozebot in Applications and opens it.
 
 A download from Terminal isn't blocked:
 
 ```sh
-curl -fL https://github.com/serkulaga/ai-work/releases/latest/download/AI-Work.pkg -o /tmp/AI-Work.pkg && open /tmp/AI-Work.pkg
+curl -fL https://github.com/serkulaga/dozebot/releases/latest/download/Dozebot.pkg -o /tmp/Dozebot.pkg && open /tmp/Dozebot.pkg
 ```
 
-To update, install the new version the same way. To remove AI Work, remove its permissions in Settings, quit it and
+To update, install the new version the same way. To remove Dozebot, remove its permissions in Settings, quit it and
 delete it from Applications.
 
 To build it yourself, run `make install` in a copy of this repository. That needs Xcode or the Command Line Tools.
@@ -66,7 +66,7 @@ macOS asks for your admin password once for each. The app saves them as `/etc/su
 
 If you allowed Wake before version 0.2.3, remove it and allow it again. The old one can't cancel a wake-up.
 
-`disablesleep` is a system setting that outlives the app. AI Work turns it off when it quits. If the app
+`disablesleep` is a system setting that outlives the app. Dozebot turns it off when it quits. If the app
 crashes, open it again, or run `sudo pmset -a disablesleep 0`. If you turned `disablesleep` on yourself, the
 app leaves it on and the panel says that sleep is turned off in macOS.
 
@@ -76,12 +76,12 @@ app leaves it on and the panel says that sleep is turned off in macOS.
   a **Keep waiting** button, and the time can be changed.
 - A continued task runs in the background (`claude agents` lists it). If its window is still open, Claude
   Code continues in a copy. It still stops for approvals, and the folder must already be trusted.
-- Plan usage is what Claude Code saved last. Claude Code rarely updates it, so AI Work runs `claude -p "/usage"`
+- Plan usage is what Claude Code saved last. Claude Code rarely updates it, so Dozebot runs `claude -p "/usage"`
   when you open the panel and the numbers are 5 minutes old. While Claude works it does that every 10 minutes,
   unless the usage warning is off. It uses no tokens. The panel shows the time of the numbers.
 - Refreshing plan usage and continuing tasks need the `claude` command, not only the VS Code extension or the
   Claude app.
-- Claude Code can keep the Mac awake by itself with `caffeinate`. AI Work ignores that, so your rules decide.
+- Claude Code can keep the Mac awake by itself with `caffeinate`. Dozebot ignores that, so your rules decide.
 - The app only reads Claude's files: the status files in `~/.claude/sessions`, the end of stopped sessions
   and the usage in `~/.claude.json`. It sends nothing itself, but the `/usage` command makes Claude Code ask
   Anthropic. These files are not a documented interface, so a Claude Code update can break the detection.
@@ -92,12 +92,12 @@ app leaves it on and the panel says that sleep is turned off in macOS.
 make test   # unit tests, then the real app in 35 situations with a pretend Mac and pretend Claude files
 make run    # build and open it from build/
 make icon   # draw the app icon again, after a change to the robot
-.build/debug/AIWork --pictures /tmp/pictures   # pictures of every window with sample data
+.build/debug/Dozebot --pictures /tmp/pictures   # pictures of every window with sample data
 ```
 
-`Sources/AIWorkCore` holds the decisions and has no system calls. `Sources/AIWork` reads the Mac and Claude's
+`Sources/DozebotCore` holds the decisions and has no system calls. `Sources/Dozebot` reads the Mac and Claude's
 files, acts, and shows the windows. The design is in
-[docs/superpowers/specs](docs/superpowers/specs/2026-12-26-ai-work-design.md).
+[docs/superpowers/specs](docs/superpowers/specs/2026-12-26-dozebot-design.md).
 
 GitHub runs the tests on every push. A version tag also builds the installer and publishes it as a release:
 
@@ -107,4 +107,4 @@ git tag v0.3.0 && git push origin v0.3.0
 
 ## License
 
-[MIT](LICENSE). AI Work is an independent project and isn't made or endorsed by Anthropic.
+[MIT](LICENSE). Dozebot is an independent project and isn't made or endorsed by Anthropic.

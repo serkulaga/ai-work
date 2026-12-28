@@ -2,15 +2,15 @@
 import PackageDescription
 
 let package = Package(
-    name: "AIWork",
+    name: "Dozebot",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "AIWork", targets: ["AIWork"]),
+        .executable(name: "Dozebot", targets: ["Dozebot"]),
     ],
     targets: [
         // Pure logic without AppKit, so it can be tested.
-        .target(name: "AIWorkCore"),
-        .executableTarget(name: "AIWork", dependencies: ["AIWorkCore"]),
-        .testTarget(name: "AIWorkCoreTests", dependencies: ["AIWorkCore"]),
+        .target(name: "DozebotCore"),
+        .executableTarget(name: "Dozebot", dependencies: ["DozebotCore"]),
+        .testTarget(name: "DozebotCoreTests", dependencies: ["DozebotCore"]),
     ]
 )

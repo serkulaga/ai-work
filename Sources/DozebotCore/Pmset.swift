@@ -25,6 +25,7 @@ public enum AdminPermission: String, CaseIterable, Sendable {
     case lid
     case wake
 
+    /// Named after AI Work, as the app was called before 0.3.0, so that a permission given then keeps working.
     public var file: String { "/etc/sudoers.d/ai-work-\(rawValue)" }
 
     var commands: [String] {
@@ -51,17 +52,17 @@ public enum AdminPermission: String, CaseIterable, Sendable {
         let shell = "t=$(/usr/bin/mktemp) && /usr/bin/printf '%s\\n' '\(rule)' > \"$t\" && /usr/sbin/visudo -cqf \"$t\""
             + " && /usr/bin/install -m 0440 -o root -g wheel \"$t\" \(file); s=$?; /bin/rm -f \"$t\"; exit $s"
         return Self.adminScript(shell, prompt: self == .lid
-            ? "AI Work wants to control sleep with the lid closed."
-            : "AI Work wants to wake this Mac when a plan limit resets.")
+            ? "Dozebot wants to control sleep with the lid closed."
+            : "Dozebot wants to wake this Mac when a plan limit resets.")
     }
 
     public var removeScript: String {
-        Self.adminScript("/bin/rm -f \(file)", prompt: "AI Work wants to remove its permission.")
+        Self.adminScript("/bin/rm -f \(file)", prompt: "Dozebot wants to remove its permission.")
     }
 
     /// For when sleep was left off and the app has no permission to turn it back on.
     public static var restoreSleepScript: String {
-        adminScript(([Pmset.path] + Pmset.disableSleep(false)).joined(separator: " "), prompt: "AI Work wants to turn normal sleep back on.")
+        adminScript(([Pmset.path] + Pmset.disableSleep(false)).joined(separator: " "), prompt: "Dozebot wants to turn normal sleep back on.")
     }
 
     /// macOS shows its own password dialog; the app never sees the password.

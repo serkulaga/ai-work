@@ -1,4 +1,4 @@
-import AIWorkCore
+import DozebotCore
 import AppKit
 
 /// Changes how the Mac sleeps.
@@ -35,7 +35,7 @@ final class SleepControl {
 
     private func holdIdleSleep(_ hold: Bool) {
         if hold, activity == nil {
-            activity = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "AI Work: Claude is working")
+            activity = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "Dozebot: Claude is working")
         } else if !hold, let held = activity {
             ProcessInfo.processInfo.endActivity(held)
             activity = nil
@@ -74,7 +74,7 @@ final class SleepControl {
     private func sudo(_ arguments: [String]) -> Bool {
         if TestMode.record("sudo pmset \(arguments.joined(separator: " "))") { return true }
         let result = runTool("/usr/bin/sudo", ["-n", Pmset.path] + arguments)
-        if result.code != 0 { NSLog("AI Work: pmset %@ failed: %@", arguments.joined(separator: " "), result.output) }
+        if result.code != 0 { NSLog("Dozebot: pmset %@ failed: %@", arguments.joined(separator: " "), result.output) }
         return result.code == 0
     }
 
