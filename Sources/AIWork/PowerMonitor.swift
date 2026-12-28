@@ -32,7 +32,9 @@ enum PowerMonitor {
     }
 
     /// Other apps that keep the Mac or its screen awake, such as a video player or a backup.
-    static func appsKeepingAwake() -> [String] {
+    /// - Parameter sessions: Claude's processes. Claude Code can keep the Mac awake by itself, also when it hangs, and
+    ///   the rules decide about that.
+    static func appsKeepingAwake(except sessions: Set<pid_t>) -> [String] {
         if let mac = TestMode.mac { return mac.otherApps }
         var result: Unmanaged<CFDictionary>?
         guard IOPMCopyAssertionsByProcess(&result) == kIOReturnSuccess,
@@ -46,7 +48,9 @@ enum PowerMonitor {
                       (assertion[kIOPMAssertionLevelKey] as? Int ?? 0) > 0,
                       let name = assertion["Process Name"] as? String,
                       name != "powerd" else { continue }  // powerd always holds one while the screen is on
-                names.insert(name)
+                let isClaudes = sessions.contains(pid.int32Value)
+                    || (name == "caffeinate" && RunningProcess(pid: pid.int32Value).map { sessions.contains($0.parent) } == true)
+                if !isClaudes { names.insert(name) }
             }
         }
         return names.sorted()

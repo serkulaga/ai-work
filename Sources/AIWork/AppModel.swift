@@ -7,7 +7,14 @@ struct PausedTask: Codable, Equatable {
     var cwd: String
     var folder: String
     var resetsAt: Date
+    /// The user ticked it. Doesn't count while the setting is to continue all.
     var isChosen: Bool
+}
+
+/// A time that `pmset` wakes the Mac at. It is kept in macOS, so it outlives the app.
+private struct ScheduledWake: Codable {
+    var reset: Date
+    var date: Date
 }
 
 /// Looks at the Mac and at Claude every few seconds, acts on it, and holds what the windows show.
@@ -30,7 +37,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var paused: [String: PausedTask] { didSet { if paused != oldValue { save() } } }
     @Published private(set) var lidAllowed = false
     @Published private(set) var wakeAllowed = false
-    /// `disablesleep` is on, but not by this app, and the app has no permission to change it.
+    /// `disablesleep` is on, but not by this app.
     @Published private(set) var sleepIsOffElsewhere = false
 
     /// macOS doesn't let the app show notifications.
@@ -41,7 +48,7 @@ final class AppModel: ObservableObject {
     private static let resumeMargin: TimeInterval = TestMode.isOn ? 1 : 60
     private static let sleepWarning = "Sleeping in 1 minute"
 
-    private let control = SleepControl()
+    private let control: SleepControl
     private let reader: ClaudeReader
     private let notifier = Notifier()
     private let defaults: UserDefaults
@@ -52,7 +59,10 @@ final class AppModel: ObservableObject {
     private var snapshot = ClaudeSnapshot()
     private var keptWaiting: [String: Date] = [:]
     private var closedReport: LidReport?
+    /// Sessions that worked at some time since the lid closed.
+    private var workedWithLidClosed: Set<String> = []
     private var lidWasClosed = false
+    private var scheduledWake: ScheduledWake? { didSet { defaults.set(try? JSONEncoder().encode(scheduledWake), forKey: "wake") } }
     /// Continued sessions need a moment before they show up as working.
     private var resumingUntil = Date.distantPast
     private var isReading = false
@@ -62,12 +72,14 @@ final class AppModel: ObservableObject {
     init(defaults: UserDefaults = .standard, reader: ClaudeReader = ClaudeReader()) {
         self.defaults = defaults
         self.reader = reader
+        control = SleepControl(defaults: defaults)
         func load<T: Decodable>(_ key: String) -> T? { defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
         let settings: AppSettings = load("settings") ?? AppSettings()
         let override = SleepOverride(rawValue: defaults.string(forKey: "override") ?? "") ?? .auto
         self.settings = settings
         self.override = override
         paused = load("paused") ?? [:]
+        scheduledWake = load("wake")
         text = PanelText(policy: SleepPolicy(rules: settings.rules, override: override, batteryFloor: settings.batteryFloor, canControlLid: false, working: false),
                          power: PowerState(onBattery: false, batteryPercent: nil, lidClosed: false), sessions: SessionSummary(), delay: 300, clock: Self.clock)
     }
@@ -107,6 +119,7 @@ final class AppModel: ObservableObject {
 
     func stop() {
         timer?.invalidate()
+        cancelWake()  // nobody would continue the tasks
         control.restoreNormalSleep()
     }
 
@@ -155,12 +168,16 @@ final class AppModel: ObservableObject {
         let isWorking = working > 0 || (settings.waitingCountsAsWork && waiting > 0) || now < resumingUntil
         let policy = policy(working: isWorking)
         let delay = TimeInterval(settings.sleepDelayMinutes * 60)
-        let heldBy = PowerMonitor.appsKeepingAwake()
+        let isSleepOffElsewhere = control.isSleepOffElsewhere
+        var heldBy = PowerMonitor.appsKeepingAwake(except: Set(snapshot.sessions.map(\.session.pid)))
+        if isSleepOffElsewhere { heldBy.insert("a macOS setting", at: 0) }
 
         let output = engine.step(.init(now: now, power: power, policy: policy, sleepIsDisabled: PowerMonitor.isSleepDisabled(),
-                                       sinceUserInput: PowerMonitor.secondsSinceUserInput(), heldByOthers: !heldBy.isEmpty, delay: delay))
+                                       sinceUserInput: PowerMonitor.secondsSinceUserInput(), heldByOthers: !heldBy.isEmpty,
+                                       sleepIsOffElsewhere: isSleepOffElsewhere, delay: delay))
         control.apply(output.settings)
-        updateReport(now: now, power: power, working: working)
+        updateReport(now: now, power: power)
+        if output.withdrawWarning { notifier.removeSleepWarning(title: Self.sleepWarning) }
         if output.warn && settings.warnBeforeSleep { notifier.post(.sleep, title: Self.sleepWarning, body: "Claude has no active work.") }
 
         let summary = SessionSummary(working: working, waiting: waiting, stuckFor: rows.filter { $0.activity == .stuck }.map { now.timeIntervalSince($0.since) }.max(),
@@ -169,7 +186,7 @@ final class AppModel: ObservableObject {
         usage = snapshot.usage
         lidAllowed = control.canControlLid
         wakeAllowed = control.canWake
-        sleepIsOffElsewhere = !lidAllowed && PowerMonitor.isSleepDisabled()
+        sleepIsOffElsewhere = isSleepOffElsewhere
         notify(now: now)
         if working > 0 && settings.usageWarning > 0 { refreshUsage(.working) }
 
@@ -187,11 +204,18 @@ final class AppModel: ObservableObject {
         keptWaiting = keptWaiting.filter { kept in rows.contains { $0.id == kept.key && $0.session.status == .working } }
     }
 
-    private func updateReport(now: Date, power: PowerState, working: Int) {
+    private func updateReport(now: Date, power: PowerState) {
+        let working = Set(rows.filter { $0.activity == .working }.map(\.id))
         if power.lidClosed && !lidWasClosed {
-            closedReport = working > 0 ? LidReport(closedAt: now, working: working) : nil
+            workedWithLidClosed = working
+            closedReport = working.isEmpty ? nil : LidReport(closedAt: now, working: working.count)
         } else if power.lidClosed {
-            if working > 0 { closedReport?.workStarted(at: now) } else { closedReport?.workStopped(at: now) }
+            workedWithLidClosed.formUnion(working)
+            if working.isEmpty {
+                closedReport?.workStopped(at: now, LidReport.Stop(rows.filter { workedWithLidClosed.contains($0.id) }.map(\.activity)))
+            } else {
+                closedReport?.workStarted(at: now)
+            }
         } else if lidWasClosed, var finished = closedReport {
             finished.opened(at: now)
             report = finished
@@ -212,7 +236,7 @@ final class AppModel: ObservableObject {
             case .stuck(let id, let name, let after) where settings.notifyStuck:
                 notifier.post(.stuck, title: "A session looks stuck", body: "\(name), no progress for \(Durations.text(after))", sessionID: id)
             case .usage(let window, let percent, let reset):
-                notifier.post(.info, title: "Plan usage is at \(percent)%", body: window + (reset.map { ", resets at \(Self.clock($0))" } ?? ""))
+                notifier.post(.info, title: "Plan usage is at \(percent)%", body: window + (reset.map { ", resets at \(Self.clock($0))" } ?? ""), about: window)
             default: break
             }
         }
@@ -221,6 +245,10 @@ final class AppModel: ObservableObject {
     // MARK: Plan limits
 
     private func updatePaused(now: Date, power: PowerState) {
+        defer {
+            // The user unticked the task or went on with it by hand: don't wake the Mac for nothing.
+            if let wake = scheduledWake, !paused.values.contains(where: { $0.resetsAt == wake.reset && continues($0) }) { cancelWake() }
+        }
         guard settings.afterLimit != .nothing else {
             paused = [:]
             return
@@ -233,14 +261,13 @@ final class AppModel: ObservableObject {
             if tasks[id] == nil, let reset = info.limitReset, reset > now {
                 tasks[id] = PausedTask(name: info.session.name, cwd: info.session.cwd, folder: info.session.projectFolder, resetsAt: reset, isChosen: false)
             }
-            if settings.afterLimit == .all { tasks[id]?.isChosen = true }
         }
         let due = tasks.filter { $0.value.resetsAt.addingTimeInterval(Self.resumeMargin) <= now }
         // With the lid closed, only where the rules let Claude work.
         let mayWork = !power.lidClosed || policy(working: true).hold(in: power) == .awake
-        for (id, task) in due where !task.isChosen || mayWork || now.timeIntervalSince(task.resetsAt) > 86400 { tasks[id] = nil }
+        for (id, task) in due where !continues(task) || mayWork || now.timeIntervalSince(task.resetsAt) > 86400 { tasks[id] = nil }
         paused = tasks
-        let ready = due.filter { $0.value.isChosen && mayWork && now.timeIntervalSince($0.value.resetsAt) <= 86400 }
+        let ready = due.filter { continues($0.value) && mayWork && now.timeIntervalSince($0.value.resetsAt) <= 86400 }
         if !ready.isEmpty { resume(ready) }
     }
 
@@ -267,20 +294,33 @@ final class AppModel: ObservableObject {
 
     /// Tasks that go on after the reset although their window is closed. They have no row.
     var closedTasks: [(id: String, task: PausedTask)] {
-        paused.filter { task in task.value.isChosen && !rows.contains { $0.id == task.key } }.map { ($0.key, $0.value) }.sorted { $0.id < $1.id }
+        paused.filter { task in continues(task.value) && !rows.contains { $0.id == task.key } }.map { ($0.key, $0.value) }.sorted { $0.id < $1.id }
     }
+
+    func continues(_ task: PausedTask) -> Bool { settings.afterLimit == .all || task.isChosen }
 
     func choose(_ id: String, _ isChosen: Bool) { paused[id]?.isChosen = isChosen }
 
     private func willSleep() {
         let power = PowerMonitor.read()
-        if power.lidClosed && !lidWasClosed { updateReport(now: Date(), power: power, working: rows.filter { $0.activity == .working }.count) }
-        closedReport?.slept(at: Date())
+        let now = Date()
+        if power.lidClosed && !lidWasClosed { updateReport(now: now, power: power) }
+        closedReport?.slept(at: now)
         guard !power.lidClosed || policy(working: true).hold(in: power) == .awake,
-              let next = paused.values.filter(\.isChosen).map(\.resetsAt).min() else { return }
-        // A moment later than the check, or the Mac could go back to sleep before it.
-        let wake = next.addingTimeInterval(Self.resumeMargin + 2)
-        if wake > Date().addingTimeInterval(30) { control.scheduleWake(at: wake) }
+              // A moment later than the check, or the Mac could go back to sleep before it.
+              let next = WakePlan.next(resets: paused.values.filter(continues).map(\.resetsAt), margin: Self.resumeMargin + 2, now: now) else {
+            cancelWake()
+            return
+        }
+        if let wake = scheduledWake, wake.reset == next.reset, wake.date > now { return }
+        cancelWake()
+        if control.scheduleWake(at: next.wake) { scheduledWake = ScheduledWake(reset: next.reset, date: next.wake) }
+    }
+
+    private func cancelWake() {
+        guard let wake = scheduledWake else { return }
+        scheduledWake = nil
+        if wake.date > Date() { control.cancelWake(at: wake.date) }
     }
 
     // MARK: Buttons
@@ -312,9 +352,12 @@ final class AppModel: ObservableObject {
 
     func allow(_ permission: AdminPermission) { change { try control.allow(permission) } }
 
-    func remove(_ permission: AdminPermission) { change { try control.remove(permission) } }
+    func remove(_ permission: AdminPermission) {
+        if permission == .wake { cancelWake() }
+        change { try control.remove(permission) }
+    }
 
-    func restoreSleep() { change { try control.restoreSleepAsAdmin() } }
+    func restoreSleep() { change { try control.turnSleepOn() } }
 
     private func change(_ action: () throws -> Void) {
         do {

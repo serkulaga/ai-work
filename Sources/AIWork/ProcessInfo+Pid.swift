@@ -17,28 +17,39 @@ struct RunningProcess {
     }
 }
 
-/// Runs a tool and waits for it. Returns the exit code and everything it printed.
-/// - Parameter timeout: ends the tool after this many seconds.
+/// Runs a tool and waits until it ends. Returns the exit code and everything it printed.
+/// Collects the output in a file: a pipe would stay open for as long as anything that the tool left running.
 @discardableResult
-func runTool(_ path: String, _ arguments: [String], directory: String? = nil, environment: [String: String]? = nil, timeout: TimeInterval? = nil) -> (code: Int32, output: String) {
+func runTool(_ path: String, _ arguments: [String], directory: String? = nil, environment: [String: String]? = nil, timeout: TimeInterval = 60) -> (code: Int32, output: String) {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("ai-work-\(UUID().uuidString)")
+    guard FileManager.default.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+          let output = try? FileHandle(forWritingTo: file) else { return (-1, "Could not create a temporary file.") }
+    defer {
+        try? output.close()
+        try? FileManager.default.removeItem(at: file)
+    }
     let process = Process()
-    let pipe = Pipe()
     process.executableURL = URL(fileURLWithPath: path)
     process.arguments = arguments
     process.standardInput = FileHandle.nullDevice
-    process.standardOutput = pipe
-    process.standardError = pipe
+    process.standardOutput = output
+    process.standardError = output
     if let directory { process.currentDirectoryURL = URL(fileURLWithPath: directory) }
     if let environment { process.environment = environment }
+    // Not waitUntilExit: on the main thread it lets timers fire in the middle of this.
+    let ended = DispatchSemaphore(value: 0)
+    process.terminationHandler = { _ in ended.signal() }
     do {
         try process.run()
     } catch {
         return (-1, error.localizedDescription)
     }
-    if let timeout {
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { if process.isRunning { process.terminate() } }
+    if ended.wait(timeout: .now() + timeout) == .timedOut {
+        process.terminate()
+        if ended.wait(timeout: .now() + 3) == .timedOut {
+            kill(process.processIdentifier, SIGKILL)
+            ended.wait()
+        }
     }
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
-    return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+    return (process.terminationStatus, (try? String(decoding: Data(contentsOf: file), as: UTF8.self)) ?? "")
 }

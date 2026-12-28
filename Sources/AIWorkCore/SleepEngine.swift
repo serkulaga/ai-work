@@ -11,17 +11,20 @@ public struct SleepEngine: Sendable {
         public var sinceUserInput: TimeInterval
         /// Another app keeps the Mac awake: a video, a call, a backup.
         public var heldByOthers: Bool
+        /// The user or another tool turned sleep off in macOS. That isn't this app's to undo.
+        public var sleepIsOffElsewhere: Bool
         /// From the end of the work to sleep.
         public var delay: TimeInterval
 
         public init(now: Date, power: PowerState, policy: SleepPolicy, sleepIsDisabled: Bool, sinceUserInput: TimeInterval,
-                    heldByOthers: Bool, delay: TimeInterval) {
+                    heldByOthers: Bool, sleepIsOffElsewhere: Bool = false, delay: TimeInterval) {
             self.now = now
             self.power = power
             self.policy = policy
             self.sleepIsDisabled = sleepIsDisabled
             self.sinceUserInput = sinceUserInput
             self.heldByOthers = heldByOthers
+            self.sleepIsOffElsewhere = sleepIsOffElsewhere
             self.delay = delay
         }
     }
@@ -30,6 +33,8 @@ public struct SleepEngine: Sendable {
         public var settings: SleepPolicy.Settings
         /// Say that the Mac sleeps in a minute.
         public var warn = false
+        /// The warning is no longer true: Claude or the user is back.
+        public var withdrawWarning = false
         public var sleep = false
     }
 
@@ -53,19 +58,20 @@ public struct SleepEngine: Sendable {
 
     public mutating func step(_ input: Input) -> Output {
         let now = input.now
+        let hadWarned = warned
         if lastStep.map({ now.timeIntervalSince($0) > Self.sleepGap }) ?? true { wokeAt = now }
         lastStep = now
 
         let newHold = input.policy.hold(in: input.power)
         // With the lid closed macOS ignores other apps too.
-        let held = input.heldByOthers && !input.power.lidClosed
+        let held = input.sleepIsOffElsewhere || (input.heldByOthers && !input.power.lidClosed)
         if newHold != hold || held { quietSince = now }
         hold = newHold
 
         var output = Output(settings: input.policy.settings(in: input.power, sleepIsDisabled: input.sleepIsDisabled))
 
         if input.power.lidClosed && newHold == .macOSDecides {
-            if input.sleepIsDisabled { releasedAt = releasedAt ?? now }
+            if input.sleepIsDisabled && !input.sleepIsOffElsewhere { releasedAt = releasedAt ?? now }
         } else {
             releasedAt = nil
         }
@@ -88,6 +94,7 @@ public struct SleepEngine: Sendable {
             }
         }
 
+        output.withdrawWarning = hadWarned && !warned
         if output.sleep {
             // The Mac needs a moment to fall asleep. Don't ask again meanwhile.
             if let sleepRequestedAt, now.timeIntervalSince(sleepRequestedAt) < Self.sleepGap {

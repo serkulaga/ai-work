@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BUNDLE_ID="${BUNDLE_ID:-io.github.aiwork.app}"
-VERSION="${VERSION:-0.2.2}"
+VERSION="${VERSION:-0.2.3}"
 
 FLAGS=(-c release)
 for arch in ${ARCHS:-}; do FLAGS+=(--arch "$arch"); done

@@ -40,10 +40,19 @@ enum Pictures {
         }
         let reset = now.addingTimeInterval(7200)
         var report = LidReport(closedAt: now.addingTimeInterval(-30000), working: 2)
-        report.workStopped(at: now.addingTimeInterval(-22560))
+        report.workStopped(at: now.addingTimeInterval(-22560), .finished)
         report.slept(at: now.addingTimeInterval(-22260))
         report.opened(at: now)
+        var asked = LidReport(closedAt: now.addingTimeInterval(-3000), working: 1)
+        asked.workStopped(at: now.addingTimeInterval(-1800), .needsYou)
+        asked.opened(at: now)
         let working = model(.working, .working, summary: .init(working: 2))
+        // The paused session is the ninth.
+        let many = model(.working, .working, summary: .init(working: 8))
+        let paused = PausedTask(name: "Paused task", cwd: "", folder: "", resetsAt: reset, isChosen: false)
+        many.show(text: many.text, rows: (1...8).map { session("s\($0)", "Task \($0)", "web-app", "cli", .working, minutes: Double($0)) }
+                    + [session("p", "Paused task", "web-app", "cli", .paused(until: reset), minutes: 50), session("i", "Old task", "web-app", "cli", .idle, minutes: 90)],
+                  usage: many.usage, paused: ["p": paused])
         return [
             ("panel-working", AnyView(PanelView(model: working))),
             ("panel-idle", AnyView(PanelView(model: model(.idle, .idle, summary: .init())))),
@@ -53,6 +62,8 @@ enum Pictures {
             ("panel-near-limit", AnyView(PanelView(model: model(.working, .working, summary: .init(working: 2), usage: 91)))),
             ("panel-limit", AnyView(PanelView(model: model(.paused(until: reset), .paused(until: reset), summary: .init(pausedUntil: reset), usage: 100, paused: true)))),
             ("panel-lid-report", AnyView(PanelView(model: model(.idle, .idle, summary: .init(), report: report)))),
+            ("panel-lid-report-needs-you", AnyView(PanelView(model: model(.waiting, .idle, summary: .init(waiting: 1), report: asked)))),
+            ("panel-many", AnyView(PanelView(model: many))),
             ("settings-sleep", AnyView(SleepSettings(model: working))),
             ("settings-sleep-not-allowed", AnyView(SleepSettings(model: model(.idle, .idle, summary: .init(), allowed: false)))),
             ("settings-claude", AnyView(ClaudeSettings(model: working))),

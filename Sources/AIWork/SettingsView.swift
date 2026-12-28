@@ -157,7 +157,12 @@ struct GeneralSettings: View {
             }
         }
         .settingsForm()
-        .onAppear { model.checkNotifications() }
+        .onAppear {
+            model.checkNotifications()
+            readStartAtLogin()
+        }
+        // It can change in System Settings while this window is open.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in readStartAtLogin() }
     }
 
     private func setStartAtLogin(_ isOn: Bool) {
@@ -168,8 +173,10 @@ struct GeneralSettings: View {
             Alerts.show("Couldn't change Start at login", error)
         }
         if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-        startsAtLogin = service.status == .enabled
+        readStartAtLogin()
     }
+
+    private func readStartAtLogin() { startsAtLogin = SMAppService.mainApp.status == .enabled }
 }
 
 /// Shown once, before the first use.

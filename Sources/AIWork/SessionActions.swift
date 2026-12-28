@@ -48,17 +48,29 @@ enum SessionOpener {
 
 /// Claude Code's command line tool.
 enum ClaudeTool {
-    static func run(_ arguments: [String], directory: String, timeout: TimeInterval? = nil) -> (ok: Bool, message: String) {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let folders = ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"]
-        guard let claude = folders.map({ "\($0)/claude" }).first(where: FileManager.default.isExecutableFile) else {
-            return (false, "Claude Code's command line tool wasn't found.")
-        }
+    static func run(_ arguments: [String], directory: String) -> (ok: Bool, message: String) {
+        guard let claude = find() else { return (false, "Claude Code's command line tool wasn't found.") }
         // An app opened from Finder has a bare PATH, and Claude's own tools need more.
         var environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("CLAUDE") }
-        environment["PATH"] = (folders + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]).joined(separator: ":")
-        let result = runTool(claude, arguments, directory: directory, environment: environment, timeout: timeout)
+        // Its own folder comes first: that is where nvm keeps the Node.js that runs it.
+        let folders = [(claude as NSString).deletingLastPathComponent] + usualFolders + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+        environment["PATH"] = folders.joined(separator: ":")
+        let result = runTool(claude, arguments, directory: directory, environment: environment)
         return (result.code == 0, result.output.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private static let usualFolders: [String] = {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return [".local/bin", ".claude/local", ".npm-global/bin", ".volta/bin", ".bun/bin"].map { "\(home)/\($0)" } + ["/opt/homebrew/bin", "/usr/local/bin"]
+    }()
+
+    private static func find() -> String? {
+        let isTool = FileManager.default.isExecutableFile
+        if let usual = usualFolders.map({ "\($0)/claude" }).first(where: isTool) { return usual }
+        // nvm and similar tools put it in a folder that only the user's shell knows. Its startup files can print things too.
+        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
+        let lines = runTool(shell, ["-l", "-i", "-c", "/usr/bin/which claude"], timeout: 10).output.split(whereSeparator: \.isNewline).map(String.init)
+        return lines.last { $0.hasPrefix("/") && isTool($0) }
     }
 }
 
@@ -68,7 +80,7 @@ enum UsageRefresher {
     static func refresh() -> (ok: Bool, message: String) {
         if TestMode.record("refresh usage") { return (true, "") }
         return ClaudeTool.run(["-p", "/usage", "--safe-mode", "--strict-mcp-config", "--no-session-persistence"],
-                              directory: FileManager.default.temporaryDirectory.path, timeout: 60)
+                              directory: FileManager.default.temporaryDirectory.path)
     }
 }
 

@@ -6,13 +6,17 @@ public enum Pmset {
 
     public static func disableSleep(_ disabled: Bool) -> [String] { ["-a", "disablesleep", disabled ? "1" : "0"] }
 
-    /// `pmset` reads this date in the Mac's own time zone.
-    public static func scheduleWake(at date: Date, timeZone: TimeZone = .current) -> [String] {
+    /// `pmset` reads the date in the Mac's own time zone.
+    public static func scheduleWake(at date: Date, timeZone: TimeZone = .current) -> [String] { ["schedule", "wake", time(date, timeZone)] }
+
+    public static func cancelWake(at date: Date, timeZone: TimeZone = .current) -> [String] { ["schedule", "cancel", "wake", time(date, timeZone)] }
+
+    private static func time(_ date: Date, _ timeZone: TimeZone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = timeZone
         formatter.dateFormat = "MM/dd/yy HH:mm:ss"
-        return ["schedule", "wake", formatter.string(from: date)]
+        return formatter.string(from: date)
     }
 }
 
@@ -30,7 +34,7 @@ public enum AdminPermission: String, CaseIterable, Sendable {
         case .wake:
             // Only a date fits this pattern. sudoers wants ":" escaped.
             let two = "[0-9][0-9]"
-            return ["\(Pmset.path) schedule wake \(two)/\(two)/\(two) \(two)\\:\(two)\\:\(two)"]
+            return ["wake", "cancel wake"].map { "\(Pmset.path) schedule \($0) \(two)/\(two)/\(two) \(two)\\:\(two)\\:\(two)" }
         }
     }
 

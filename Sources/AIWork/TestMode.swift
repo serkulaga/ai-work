@@ -46,7 +46,11 @@ enum TestMode {
     /// Settings of this run only, taken from `<folder>/settings.json`.
     static var defaults: UserDefaults {
         let defaults = MemoryDefaults()
-        if let folder { defaults.set(try? Data(contentsOf: folder.appendingPathComponent("settings.json")), forKey: "settings") }
+        if let folder {
+            defaults.set(try? Data(contentsOf: folder.appendingPathComponent("settings.json")), forKey: "settings")
+            // As if the app had crashed after it turned sleep off.
+            defaults.set(FileManager.default.fileExists(atPath: folder.appendingPathComponent("crashed").path), forKey: "turnedSleepOff")
+        }
         return defaults
     }
 
@@ -65,6 +69,8 @@ final class MemoryDefaults: UserDefaults {
     private var values: [String: Any] = [:]
 
     override func set(_ value: Any?, forKey name: String) { values[name] = value }
+    override func set(_ value: Bool, forKey name: String) { values[name] = value }
+    override func bool(forKey name: String) -> Bool { values[name] as? Bool ?? false }
     override func data(forKey name: String) -> Data? { values[name] as? Data }
     override func string(forKey name: String) -> String? { values[name] as? String }
 }

@@ -85,6 +85,25 @@ final class ClaudeTests: XCTestCase {
         XCTAssertEqual(look(session(status: "idle"), .idle), [.finished(sessionID: "a", name: "Add rules", worked: 600)])
     }
 
+    func testANewSessionThatAsksAtOnce() {
+        var detector = EventDetector()
+        let waiting = [(session: session(status: "waiting"), activity: ClaudeSession.Activity.waiting)]
+        XCTAssertEqual(detector.update(sessions: [], stuckAfter: 1200), [])
+        XCTAssertEqual(detector.update(sessions: waiting, stuckAfter: 1200), [.needsYou(sessionID: "a", name: "Add rules")])
+        XCTAssertEqual(detector.update(sessions: waiting, stuckAfter: 1200), [], "only once")
+        var fresh = EventDetector()
+        XCTAssertEqual(fresh.update(sessions: waiting, stuckAfter: 1200), [], "nothing on the first look")
+    }
+
+    func testUsageWarnsOnceAlthoughTheResetTimeVaries() {
+        var detector = EventDetector()
+        func warnings(_ reset: TimeInterval) -> Int {
+            detector.update(usage: PlanUsage(fetchedAt: now, fiveHour: .init(percent: 91, resetsAt: Date(timeIntervalSince1970: reset)), week: nil), threshold: 90, now: Date(timeIntervalSince1970: 0)).count
+        }
+        XCTAssertEqual([warnings(35999.8), warnings(36000.1), warnings(35999.9)], [1, 0, 0])
+        XCTAssertEqual(warnings(36000 + 18000), 1, "the next window")
+    }
+
     func testNoFinishEventForShortWorkOrALimit() {
         var detector = EventDetector()
         _ = detector.update(sessions: [(session(since: -30), .working)], stuckAfter: 1200)

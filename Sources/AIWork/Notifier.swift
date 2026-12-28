@@ -64,7 +64,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    func post(_ kind: Kind, title: String, body: String, sessionID: String? = nil) {
+    /// - Parameter about: what the notification is about. A newer one about the same thing replaces it.
+    func post(_ kind: Kind, title: String, body: String, sessionID: String? = nil, about: String? = nil) {
         if TestMode.record("notify \(title): \(body)") { return }
         let content = UNMutableNotificationContent()
         content.title = title
@@ -72,11 +73,13 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         content.sound = .default
         content.categoryIdentifier = kind.rawValue
         if let sessionID { content.userInfo = ["session": sessionID] }
-        // The same id replaces an older notification about the same thing.
-        center?.add(UNNotificationRequest(identifier: "\(kind.rawValue) \(sessionID ?? title)", content: content, trigger: nil))
+        center?.add(UNNotificationRequest(identifier: "\(kind.rawValue) \(sessionID ?? about ?? title)", content: content, trigger: nil))
     }
 
-    func removeSleepWarning(title: String) { center?.removeDeliveredNotifications(withIdentifiers: ["\(Kind.sleep.rawValue) \(title)"]) }
+    func removeSleepWarning(title: String) {
+        if TestMode.record("remove notification \(title)") { return }
+        center?.removeDeliveredNotifications(withIdentifiers: ["\(Kind.sleep.rawValue) \(title)"])
+    }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .sound]

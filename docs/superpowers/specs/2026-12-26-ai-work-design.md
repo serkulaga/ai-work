@@ -36,7 +36,10 @@ is doing and says when it needs the user.
 
 - Claude crashed: its file stays, but the process id and start time no longer match, so it doesn't count.
 - The lid permission is missing or refused: the lid-closed rules act as Normal sleep, and the panel says so.
-- `disablesleep` stayed on after a crash: the next start corrects it, or offers a button without the permission.
+- `disablesleep` stayed on after a crash: the app saved that it turned it on, so the next start corrects it.
+- `disablesleep` was turned on by someone else: the app doesn't touch it, doesn't put the Mac to sleep and offers a
+  button to turn sleep back on. **Sleep now** turns it off too.
+- A chosen task is unticked, continued by hand, or the app quits: the scheduled wake-up is cancelled.
 - A task couldn't continue: a notification with Claude Code's own message. There is no second try.
 - The usage refresh failed: the panel keeps the old numbers with their time. The next try is 5 or 10 minutes later.
 - The session went on without the app before the reset: nothing is continued.

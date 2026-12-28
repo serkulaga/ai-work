@@ -65,11 +65,11 @@ final class TextTests: XCTestCase {
     func testLidReport() {
         let start = Date(timeIntervalSince1970: 0)
         var report = LidReport(closedAt: start, working: 2)
-        report.workStopped(at: start.addingTimeInterval(7440))
+        report.workStopped(at: start.addingTimeInterval(7440), .finished)
         report.slept(at: start.addingTimeInterval(7740))
         report.slept(at: start.addingTimeInterval(9000))
         report.opened(at: start.addingTimeInterval(30000))
-        XCTAssertEqual(report.entries.map(\.text), ["Lid closed, 2 sessions working", "Claude stopped working", "Mac went to sleep", "You opened the lid"])
+        XCTAssertEqual(report.entries.map(\.text), ["Lid closed, 2 sessions working", "Claude finished", "Mac went to sleep", "You opened the lid"])
         XCTAssertEqual(report.worked, 7440)
         XCTAssertEqual(report.title, "Claude finished")
         var slept = LidReport(closedAt: start, working: 1)
@@ -79,9 +79,23 @@ final class TextTests: XCTestCase {
         XCTAssertEqual(slept.title, "Claude was still working")
     }
 
+    func testLidReportSaysWhyClaudeStopped() {
+        let start = Date(timeIntervalSince1970: 0)
+        let paused = ClaudeSession.Activity.paused(until: start)
+        for (activities, title) in [([], "Claude finished"), ([.idle, .idle], "Claude finished"), ([.idle, .waiting], "Claude needs you"), ([.stuck, .waiting], "Claude needs you"),
+                                    ([.stuck, paused], "A session looks stuck"), ([.idle, paused], "Plan limit reached")] as [([ClaudeSession.Activity], String)] {
+            var report = LidReport(closedAt: start, working: 1)
+            report.workStopped(at: start.addingTimeInterval(60), LidReport.Stop(activities))
+            XCTAssertEqual(report.title, title)
+            report.workStarted(at: start.addingTimeInterval(70))
+            XCTAssertEqual(report.title, "Claude was still working")
+        }
+    }
+
     func testAdminPermission() {
         XCTAssertEqual(AdminPermission.lid.rule(user: "sk"), "sk ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1")
         XCTAssertEqual(AdminPermission.wake.rule(user: "sk")?.hasSuffix(#"[0-9][0-9]\:[0-9][0-9]\:[0-9][0-9]"#), true)
+        XCTAssertEqual(AdminPermission.wake.rule(user: "sk")?.contains("pmset schedule cancel wake [0-9]"), true)
         for bad in ["", "ALL", "a b", "a,b", "a'b", "%admin", "#0"] { XCTAssertNil(AdminPermission.lid.rule(user: bad), bad) }
         let script = AdminPermission.wake.installScript(user: "sk")!
         XCTAssertTrue(script.contains(#"\\:"#), "backslashes are escaped for AppleScript")
@@ -92,5 +106,18 @@ final class TextTests: XCTestCase {
     func testPmset() {
         XCTAssertEqual(Pmset.disableSleep(true), ["-a", "disablesleep", "1"])
         XCTAssertEqual(Pmset.scheduleWake(at: Date(timeIntervalSince1970: 1_798_296_000), timeZone: TimeZone(identifier: "UTC")!), ["schedule", "wake", "12/26/26 14:40:00"])
+        XCTAssertEqual(Pmset.cancelWake(at: Date(timeIntervalSince1970: 1_798_296_000), timeZone: TimeZone(identifier: "UTC")!), ["schedule", "cancel", "wake", "12/26/26 14:40:00"])
+    }
+
+    func testWakesForTheNextResetThatIsStillAhead() {
+        let now = Date(timeIntervalSince1970: 100_000)
+        func next(_ resets: [TimeInterval]) -> [TimeInterval]? {
+            WakePlan.next(resets: resets.map(now.addingTimeInterval), margin: 60, now: now).map { [$0.reset.timeIntervalSince(now), $0.wake.timeIntervalSince(now)] }
+        }
+        XCTAssertEqual(next([7200, 3600]), [3600, 3660])
+        XCTAssertEqual(next([-300, 7200]), [7200, 7260], "a reset in the past doesn't hide the next one")
+        XCTAssertEqual(next([-50, 7200]), [-50, 30], "seconds away: a little later instead of never")
+        XCTAssertNil(next([-60]))
+        XCTAssertNil(next([]))
     }
 }

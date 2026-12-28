@@ -11,7 +11,7 @@ CWD, SESSION = "/tmp/some.project", "11111111-2222-3333-4444-555555555555"
 class Run:
     """One copy of the app. Settings default to: sleep right after the work ends."""
 
-    def __init__(self, root, mac=None, settings=None, claude="busy", minutes=10, limit_in=None, usage=None, usage_age=0, dead=False):
+    def __init__(self, root, mac=None, settings=None, claude="busy", minutes=10, limit_in=None, usage=None, usage_age=0, dead=False, crashed=False):
         self.root = pathlib.Path(root)
         self.state = {"idleSeconds": 9999, "batteryPercent": 80, "permissions": ["lid", "wake"], **(mac or {})}
         self.worker = subprocess.Popen(["/bin/sleep", "120"])  # stands in for Claude's process
@@ -23,6 +23,8 @@ class Run:
         if usage:
             self.write(".claude.json", {"cachedUsageUtilization": {"fetchedAtMs": (time.time() - usage_age) * 1000, "utilization": {
                 "five_hour": {"utilization": usage, "resets_at": self.iso(3600)}, "seven_day": {"utilization": 10, "resets_at": self.iso(9e4)}}}})
+        if crashed:
+            self.write("crashed", True)
         entry = {"type": "assistant"}
         if limit_in:
             entry.update(isApiErrorMessage=True, error="rate_limit", quotaLimits={"resetsAt": int(time.time()) + limit_in})
@@ -227,6 +229,70 @@ def does_not_continue_with_lid_closed_on_battery(run):
     r.never("resume")
     r.set_mac(lidClosed=False)
     r.expect("resume")
+
+
+def workflow_agents_count_as_progress(run):
+    r = run(minutes=30, settings={"sleepDelayMinutes": 5})
+    log = f".claude/projects/-tmp-some-project/{SESSION}/subagents/workflows/wf_1/agent.jsonl"
+    r.write(log, {"type": "assistant"})
+    # Only the file itself changes while an agent works, not the folders above it.
+    old = time.time() - 1800
+    for path in [r.root / log, *(r.root / log).parents][:4]:
+        os.utime(path, (old, old))
+    r.wait(1)
+    before = len(r.actions)
+    r.wait(1.5)
+    assert len(r.actions) == before, r.actions  # stuck
+    os.utime(r.root / log)
+    r.expect(DISABLE)
+
+def new_session_that_asks_at_once_notifies(run):
+    r = run(claude=None, settings={"sleepDelayMinutes": 5})
+    r.wait(2)
+    r.set_claude("waiting")
+    r.expect("notify Claude needs you")
+
+def work_that_starts_again_removes_the_warning(run):
+    r = run(claude="idle", settings={"sleepDelayMinutes": 1})
+    r.expect("notify Sleeping in 1 minute")
+    r.never("remove notification")
+    r.set_claude("busy")
+    r.expect("remove notification Sleeping in 1 minute", never=[SLEEP])
+
+def leaves_sleep_off_if_you_turned_it_off(run):
+    r = run(claude="idle", mac={"sleepDisabled": True})
+    r.wait(3)
+    r.app.terminate()
+    r.app.wait(5)
+    r.never(SLEEP, ENABLE, DISABLE)
+
+def turns_sleep_back_on_after_a_crash(run):
+    run(claude="idle", mac={"sleepDisabled": True}, crashed=True).expect(ENABLE, SLEEP)
+
+def wakes_the_mac_for_a_paused_task(run):
+    r = run(claude="idle", limit_in=3600, settings={"afterLimit": "all"})
+    r.expect(SLEEP, "sudo pmset schedule wake")
+    r.wait()
+    r.never("sudo pmset schedule cancel")
+    # Someone goes on with the task by hand.
+    r.write(f".claude/projects/-tmp-some-project/{SESSION}.jsonl", {"type": "user"})
+    r.expect("sudo pmset schedule cancel wake")
+    times = [a.split(" wake ")[1] for a in r.actions if "schedule" in a]
+    assert len(times) == 2 and times[0] == times[1], times
+
+def quitting_cancels_the_wake_up(run):
+    r = run(claude="idle", limit_in=3600, settings={"afterLimit": "all"})
+    r.expect("sudo pmset schedule wake")
+    r.app.terminate()
+    r.app.wait(5)
+    r.never("resume")
+    assert any(a.startswith("sudo pmset schedule cancel wake") for a in r.actions), r.actions
+
+def does_not_wake_for_unchosen_tasks(run):
+    r = run(claude="idle", limit_in=3600)
+    r.expect(SLEEP)
+    r.wait()
+    r.never("sudo pmset schedule")
 
 
 TESTS = [value for value in list(globals().values()) if getattr(value, "__code__", None) and value.__code__.co_varnames[:1] == ("run",)]

@@ -35,7 +35,7 @@ actor ClaudeReader {
         }
         let sessions = newest.values.map { session -> SessionInfo in
             let transcript = transcript(id: session.id, folder: session.projectFolder)
-            return SessionInfo(session: session, lastProgress: transcript.flatMap(lastProgress),
+            return SessionInfo(session: session, lastProgress: session.status == .working ? transcript.flatMap(lastProgress) : nil,
                                limitReset: session.status == .idle ? transcript.flatMap(limitReset) : nil)
         }
         return ClaudeSnapshot(sessions: sessions, usage: usage())
@@ -68,11 +68,11 @@ actor ClaudeReader {
         (try? files.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
-    /// Subagents write to files of their own, next to the session.
+    /// Subagents write to files of their own, next to the session. Those of a workflow are in folders further down.
     private func lastProgress(_ transcript: URL) -> Date? {
         let subagents = transcript.deletingPathExtension().appendingPathComponent("subagents")
-        let children = (try? files.contentsOfDirectory(at: subagents, includingPropertiesForKeys: nil)) ?? []
-        return ([transcript] + children).compactMap(modified).max()
+        let children = files.enumerator(at: subagents, includingPropertiesForKeys: [.contentModificationDateKey])?.compactMap { $0 as? URL } ?? []
+        return (children.compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate } + [modified(transcript)].compactMap { $0 }).max()
     }
 
     private func limitReset(_ transcript: URL) -> Date? {

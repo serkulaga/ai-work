@@ -1,5 +1,5 @@
 import AIWorkCore
-import Foundation
+import AppKit
 
 /// Changes how the Mac sleeps.
 @MainActor
@@ -8,27 +8,49 @@ final class SleepControl {
     private var activity: NSObjectProtocol?
     /// `sudo` refused although the permission file is there, for example after someone edited it.
     private var lidPermissionFailed = false
+    /// `disablesleep` is on because of this app. Saved, so that the app can undo it even after a crash.
+    private(set) var turnedSleepOff: Bool { didSet { if turnedSleepOff != oldValue { defaults.set(turnedSleepOff, forKey: "turnedSleepOff") } } }
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        turnedSleepOff = defaults.bool(forKey: "turnedSleepOff")
+    }
 
     var canControlLid: Bool { !lidPermissionFailed && Self.has(.lid) }
     var canWake: Bool { Self.has(.wake) }
+    /// The user or another tool turned sleep off, or the app can't undo its own change any more.
+    var isSleepOffElsewhere: Bool { PowerMonitor.isSleepDisabled() && !(turnedSleepOff && canControlLid) }
 
     static func has(_ permission: AdminPermission) -> Bool {
         TestMode.mac?.permissions.contains("\(permission)") ?? FileManager.default.fileExists(atPath: permission.file)
     }
 
     func apply(_ settings: SleepPolicy.Settings) {
-        if settings.preventIdleSleep, activity == nil {
+        holdIdleSleep(settings.preventIdleSleep)
+        let isOff = PowerMonitor.isSleepDisabled()
+        if !isOff { turnedSleepOff = false }
+        if canControlLid, settings.disableSleep != isOff, settings.disableSleep || turnedSleepOff { setSleepDisabled(settings.disableSleep) }
+    }
+
+    private func holdIdleSleep(_ hold: Bool) {
+        if hold, activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "AI Work: Claude is working")
-        } else if !settings.preventIdleSleep, let held = activity {
+        } else if !hold, let held = activity {
             ProcessInfo.processInfo.endActivity(held)
             activity = nil
         }
-        if canControlLid, settings.disableSleep != PowerMonitor.isSleepDisabled() { setSleepDisabled(settings.disableSleep) }
     }
 
+    /// Sleeps whoever turned sleep off: this is what the user wants now.
     func sleepNow() {
-        apply(.init(preventIdleSleep: false, disableSleep: false))
-        if !TestMode.record("pmset sleepnow") { runTool(Pmset.path, ["sleepnow"]) }
+        holdIdleSleep(false)
+        if canControlLid, PowerMonitor.isSleepDisabled() { setSleepDisabled(false) }
+        if TestMode.record("pmset sleepnow") {
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.willSleepNotification, object: nil)
+        } else {
+            runTool(Pmset.path, ["sleepnow"])
+        }
     }
 
     /// `disablesleep` outlives the app, so it has to be off before the app quits.
@@ -40,8 +62,12 @@ final class SleepControl {
         return sudo(Pmset.scheduleWake(at: date))
     }
 
+    func cancelWake(at date: Date) {
+        if canWake { _ = sudo(Pmset.cancelWake(at: date)) }
+    }
+
     private func setSleepDisabled(_ disabled: Bool) {
-        if !sudo(Pmset.disableSleep(disabled)) { lidPermissionFailed = true }
+        if sudo(Pmset.disableSleep(disabled)) { turnedSleepOff = disabled } else { lidPermissionFailed = true }
     }
 
     /// `-n` never asks for a password: it fails instead.
@@ -80,7 +106,9 @@ final class SleepControl {
         try runAsAdmin(permission.removeScript)
     }
 
-    func restoreSleepAsAdmin() throws { try runAsAdmin(AdminPermission.restoreSleepScript) }
+    func turnSleepOn() throws {
+        if canControlLid { setSleepDisabled(false) } else { try runAsAdmin(AdminPermission.restoreSleepScript) }
+    }
 
     private func runAsAdmin(_ source: String) throws {
         if TestMode.record("admin \(source)") { return }

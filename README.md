@@ -59,13 +59,16 @@ With the lid closed the Mac gets hot. Don't put it in a bag while Claude works.
 | Permission | What it is for | What it allows |
 |---|---|---|
 | Lid closed | The two lid-closed rules | `pmset -a disablesleep 0` and `1` |
-| Wake | Waking the Mac after a plan limit resets | `pmset schedule wake` |
+| Wake | Waking the Mac after a plan limit resets | `pmset schedule wake` and `pmset schedule cancel wake` |
 
 macOS asks for your admin password once for each. The app saves them as `/etc/sudoers.d/ai-work-lid` and
 `ai-work-wake`, and Settings can remove them. Everything else works without them.
 
+If you allowed Wake before version 0.2.3, remove it and allow it again. The old one can't cancel a wake-up.
+
 `disablesleep` is a system setting that outlives the app. AI Work turns it off when it quits. If the app
-crashes, open it again, or run `sudo pmset -a disablesleep 0`.
+crashes, open it again, or run `sudo pmset -a disablesleep 0`. If you turned `disablesleep` on yourself, the
+app leaves it on and the panel says that sleep is turned off in macOS.
 
 ## Good to know
 
@@ -78,6 +81,7 @@ crashes, open it again, or run `sudo pmset -a disablesleep 0`.
   unless the usage warning is off. It uses no tokens. The panel shows the time of the numbers.
 - Refreshing plan usage and continuing tasks need the `claude` command, not only the VS Code extension or the
   Claude app.
+- Claude Code can keep the Mac awake by itself with `caffeinate`. AI Work ignores that, so your rules decide.
 - The app only reads Claude's files: the status files in `~/.claude/sessions`, the end of stopped sessions
   and the usage in `~/.claude.json`. It sends nothing itself, but the `/usage` command makes Claude Code ask
   Anthropic. These files are not a documented interface, so a Claude Code update can break the detection.
@@ -85,7 +89,7 @@ crashes, open it again, or run `sudo pmset -a disablesleep 0`.
 ## Development
 
 ```sh
-make test   # unit tests, then the real app in 27 situations with a pretend Mac and pretend Claude files
+make test   # unit tests, then the real app in 35 situations with a pretend Mac and pretend Claude files
 make run    # build and open it from build/
 make icon   # draw the app icon again, after a change to the robot
 .build/debug/AIWork --pictures /tmp/pictures   # pictures of every window with sample data
