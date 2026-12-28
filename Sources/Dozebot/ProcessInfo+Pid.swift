@@ -21,7 +21,7 @@ struct RunningProcess {
 /// Collects the output in a file: a pipe would stay open for as long as anything that the tool left running.
 @discardableResult
 func runTool(_ path: String, _ arguments: [String], directory: String? = nil, environment: [String: String]? = nil, timeout: TimeInterval = 60) -> (code: Int32, output: String) {
-    let file = FileManager.default.temporaryDirectory.appendingPathComponent("ai-work-\(UUID().uuidString)")
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("dozebot-\(UUID().uuidString)")
     guard FileManager.default.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600]),
           let output = try? FileHandle(forWritingTo: file) else { return (-1, "Could not create a temporary file.") }
     defer {

@@ -1,4 +1,4 @@
-import AIWorkCore
+import DozebotCore
 import ServiceManagement
 import SwiftUI
 
@@ -112,7 +112,7 @@ struct ClaudeSettings: View {
             } header: {
                 Text("Found on this Mac")
             } footer: {
-                note("AI Work reads Claude's status files in ~/.claude and the usage saved in ~/.claude.json. It checks the end of a stopped session for a limit message. AI Work itself sends nothing. To keep the usage current, it runs Claude Code's /usage command, which asks Anthropic and uses no tokens.")
+                note("Dozebot reads Claude's status files in ~/.claude and the usage saved in ~/.claude.json. It checks the end of a stopped session for a limit message. Dozebot itself sends nothing. To keep the usage current, it runs Claude Code's /usage command, which asks Anthropic and uses no tokens.")
             }
         }
         .settingsForm()
@@ -153,7 +153,7 @@ struct GeneralSettings: View {
             } header: {
                 Text("Permission")
             } footer: {
-                note("Without it, the lid-closed rules don't work. Quitting AI Work turns normal sleep back on.")
+                note("Without it, the lid-closed rules don't work. Quitting Dozebot turns normal sleep back on.")
             }
         }
         .settingsForm()
@@ -189,7 +189,7 @@ struct SetupView: View {
             Image(nsImage: RobotIcon.image(.awakeLidClosed, size: 44)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Let Claude work with the lid closed").font(.system(size: 19, weight: .semibold))
-                Text("macOS needs an admin password to change this. Allow it once and AI Work can switch it by itself when Claude starts and stops.").foregroundStyle(.secondary)
+                Text("macOS needs an admin password to change this. Allow it once and Dozebot can switch it by itself when Claude starts and stops.").foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("It allows only these two commands:").foregroundStyle(.secondary)

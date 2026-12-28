@@ -1,4 +1,4 @@
-import AIWorkCore
+import DozebotCore
 import AppKit
 
 /// Brings the window of a session to the front.

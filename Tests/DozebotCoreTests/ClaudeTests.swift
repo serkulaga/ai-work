@@ -1,4 +1,4 @@
-@testable import AIWorkCore
+@testable import DozebotCore
 import XCTest
 
 final class ClaudeTests: XCTestCase {

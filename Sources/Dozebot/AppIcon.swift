@@ -1,7 +1,7 @@
 #if DEBUG
 import AppKit
 
-/// `AIWork --app-icon <folder.iconset>` draws the icon that Finder shows. `make icon` runs it.
+/// `Dozebot --app-icon <folder.iconset>` draws the icon that Finder shows. `make icon` runs it.
 enum AppIcon {
     static var requestedFolder: URL? {
         let arguments = CommandLine.arguments
@@ -41,7 +41,7 @@ enum AppIcon {
         context.saveGState()
         context.addPath(CGPath(roundedRect: square, cornerWidth: 185, cornerHeight: 185, transform: nil))
         context.clip()
-        let colors = [CGColor(srgbRed: 0.18, green: 0.62, blue: 0.32, alpha: 1), CGColor(srgbRed: 0.07, green: 0.36, blue: 0.16, alpha: 1)]
+        let colors = [CGColor(srgbRed: 0.29, green: 0.23, blue: 0.56, alpha: 1), CGColor(srgbRed: 0.94, green: 0.54, blue: 0.36, alpha: 1)]
         let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray, locations: [0, 1])!
         context.drawLinearGradient(gradient, start: CGPoint(x: 512, y: square.maxY), end: CGPoint(x: 512, y: square.minY), options: [])
         context.restoreGState()

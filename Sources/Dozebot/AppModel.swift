@@ -1,4 +1,4 @@
-import AIWorkCore
+import DozebotCore
 import AppKit
 
 /// A session that a plan limit stopped and that may continue after the reset.
@@ -145,7 +145,7 @@ final class AppModel: ObservableObject {
         Task {
             let result = await Task.detached { UsageRefresher.refresh() }.value
             isRefreshingUsage = false
-            if !result.ok { NSLog("AI Work: could not refresh the plan usage: %@", result.message) }
+            if !result.ok { NSLog("Dozebot: could not refresh the plan usage: %@", result.message) }
             read()
         }
     }
@@ -281,7 +281,7 @@ final class AppModel: ObservableObject {
                 if result.ok {
                     continued += 1
                 } else {
-                    NSLog("AI Work: could not continue %@: %@", id, result.message)
+                    NSLog("Dozebot: could not continue %@: %@", id, result.message)
                     notifier.post(.info, title: "Couldn't continue \(task.name)", body: result.message)
                 }
             }

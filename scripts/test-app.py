@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Runs the debug build of AI Work in many situations at once, each with a pretend Mac and pretend Claude files,
+"""Runs the debug build of Dozebot in many situations at once, each with a pretend Mac and pretend Claude files,
 and checks what the app would do. It never changes how this Mac sleeps. Run `swift build` first."""
 import datetime, json, os, pathlib, subprocess, sys, tempfile, threading, time
 
-APP = pathlib.Path(__file__).resolve().parent.parent / ".build/debug/AIWork"
+APP = pathlib.Path(__file__).resolve().parent.parent / ".build/debug/Dozebot"
 SLEEP, DISABLE, ENABLE = "pmset sleepnow", "sudo pmset -a disablesleep 1", "sudo pmset -a disablesleep 0"
 CWD, SESSION = "/tmp/some.project", "11111111-2222-3333-4444-555555555555"
 
@@ -33,7 +33,7 @@ class Run:
         os.utime(transcript, (old, old))
         if claude:
             self.set_claude(claude, minutes)
-        self.app = subprocess.Popen([APP], env={"AIWORK_TEST": str(root), "HOME": str(root), "PATH": "/usr/bin:/bin"},
+        self.app = subprocess.Popen([APP], env={"DOZEBOT_TEST": str(root), "HOME": str(root), "PATH": "/usr/bin:/bin"},
                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
 
     @staticmethod

@@ -1,4 +1,4 @@
-import AIWorkCore
+import DozebotCore
 import SwiftUI
 
 extension Color {
