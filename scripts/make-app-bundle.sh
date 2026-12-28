@@ -15,8 +15,9 @@ BIN_DIR="$(swift build "${FLAGS[@]}" --show-bin-path)"
 
 APP="build/AI Work.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/AIWork" "$APP/Contents/MacOS/AIWork"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 sed -e "s/__BUNDLE_ID__/${BUNDLE_ID}/g" -e "s/__VERSION__/${VERSION}/g" Resources/Info.plist > "$APP/Contents/Info.plist"
 
 IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -1)}"

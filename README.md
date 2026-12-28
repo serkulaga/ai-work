@@ -87,6 +87,7 @@ crashes, open it again, or run `sudo pmset -a disablesleep 0`.
 ```sh
 make test   # unit tests, then the real app in 27 situations with a pretend Mac and pretend Claude files
 make run    # build and open it from build/
+make icon   # draw the app icon again, after a change to the robot
 .build/debug/AIWork --pictures /tmp/pictures   # pictures of every window with sample data
 ```
 

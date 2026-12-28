@@ -1,13 +1,14 @@
 APP := build/AI Work.app
 INSTALLED := /Applications/AI Work.app
 
-.PHONY: help build test quit app installer run install uninstall clean
+.PHONY: help build test quit icon app installer run install uninstall clean
 
 help:
 	@echo "make install   - build the app, copy it to /Applications and open it"
 	@echo "make run       - build the app and open it from build/"
 	@echo "make test      - all tests (needs Xcode, not only the Command Line Tools)"
 	@echo "make installer - build/AI-Work.pkg, for other Macs (needs Xcode)"
+	@echo "make icon      - draw Resources/AppIcon.icns again, after a change to the robot"
 	@echo "make uninstall - quit the app and remove it from /Applications"
 	@echo "make clean"
 
@@ -22,6 +23,11 @@ test: build
 quit:
 	-@pkill -x AIWork
 	@while pgrep -x AIWork >/dev/null; do sleep 0.2; done
+
+icon: build
+	rm -rf build/AppIcon.iconset
+	.build/debug/AIWork --app-icon build/AppIcon.iconset
+	iconutil --convert icns --output Resources/AppIcon.icns build/AppIcon.iconset
 
 app:
 	./scripts/make-app-bundle.sh
