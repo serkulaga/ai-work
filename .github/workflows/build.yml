@@ -36,11 +36,15 @@ jobs:
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"; fi
           ./scripts/make-installer.sh
-      - name: Install it, then install it again as an update
+      - name: Install it over AI Work, its name before 0.3.0, then install it again as an update
         run: |
           app="/Applications/Dozebot.app"
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.2.2/AI-Work.pkg" -o "$RUNNER_TEMP/AI-Work.pkg"
+          sudo installer -pkg "$RUNNER_TEMP/AI-Work.pkg" -target /
+          sleep 5; pgrep -x AIWork
           sudo installer -pkg build/Dozebot.pkg -target /
           sleep 5; first="$(pgrep -x Dozebot)"
+          [[ ! -e "/Applications/AI Work.app" && -z "$(pgrep -x AIWork)" ]]
           sudo installer -pkg build/Dozebot.pkg -target /
           sleep 5; second="$(pgrep -x Dozebot)"
           echo "opened as $first, then as $second"

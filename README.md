@@ -28,6 +28,8 @@ curl -fL https://github.com/serkulaga/dozebot/releases/latest/download/Dozebot.p
 To update, install the new version the same way. To remove Dozebot, remove its permissions in Settings, quit it and
 delete it from Applications.
 
+Before version 0.3.0 the app was called AI Work. Dozebot replaces it and keeps its settings and permissions.
+
 To build it yourself, run `make install` in a copy of this repository. That needs Xcode or the Command Line Tools.
 
 The app opens in the menu bar:
