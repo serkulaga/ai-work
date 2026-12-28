@@ -8,6 +8,7 @@ final class SleepEngineTests: XCTestCase {
     private var override = SleepOverride.auto
     private var disabled = false
     private var held = false
+    private var offElsewhere = false
     private var idle: TimeInterval = 100_000
 
     override func setUp() {
@@ -17,6 +18,7 @@ final class SleepEngineTests: XCTestCase {
         override = .auto
         disabled = false
         held = false
+        offElsewhere = false
         idle = 100_000
     }
 
@@ -24,7 +26,7 @@ final class SleepEngineTests: XCTestCase {
     private func step(_ time: TimeInterval) -> SleepEngine.Output {
         let policy = SleepPolicy(rules: SleepRules(), override: override, batteryFloor: 20, canControlLid: true, working: working)
         let output = engine.step(.init(now: Date(timeIntervalSince1970: time), power: power, policy: policy, sleepIsDisabled: disabled,
-                                       sinceUserInput: idle, heldByOthers: held, delay: 300))
+                                       sinceUserInput: idle, heldByOthers: held, sleepIsOffElsewhere: offElsewhere, delay: 300))
         disabled = output.settings.disableSleep
         return output
     }
@@ -51,6 +53,31 @@ final class SleepEngineTests: XCTestCase {
         let result = run(from: 1005, to: 1310)
         XCTAssertEqual(result.warned, [1245])
         XCTAssertEqual(result.slept, [1305])
+    }
+
+    func testWithdrawsTheWarningWhenWorkStartsAgain() {
+        working = false
+        XCTAssertEqual(run(from: 0, to: 270).warned, [240])
+        XCTAssertFalse(step(275).withdrawWarning)
+        working = true
+        XCTAssertTrue(step(280).withdrawWarning)
+        XCTAssertFalse(step(285).withdrawWarning, "only once")
+    }
+
+    func testWithdrawsTheWarningWhenSomeoneComesBack() {
+        working = false
+        _ = run(from: 0, to: 270)
+        idle = 2
+        XCTAssertTrue(step(275).withdrawWarning)
+    }
+
+    func testNeverSleepsWhenTheUserTurnedSleepOff() {
+        working = false
+        disabled = true
+        offElsewhere = true
+        XCTAssertEqual(run(from: 0, to: 2000).slept, [])
+        power = PowerState(onBattery: true, batteryPercent: 80, lidClosed: true)
+        XCTAssertEqual(run(from: 2005, to: 4000).slept, [])
     }
 
     func testAsksForSleepOnlyOnceAMinute() {

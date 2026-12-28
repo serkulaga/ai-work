@@ -108,11 +108,16 @@ struct PanelView: View {
         }
     }
 
+    /// A paused session always shows: its checkbox is the only place to choose it.
+    private var shownRows: [AppModel.Row] {
+        model.rows.enumerated().filter { $0.offset < Self.shownSessions || model.paused[$0.element.id] != nil }.map(\.element)
+    }
+
     private var sessions: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Claude sessions").sectionTitle()
             if model.rows.isEmpty { Text("No open sessions").foregroundStyle(.secondary).padding(.vertical, 4) }
-            ForEach(model.rows.prefix(Self.shownSessions)) { row in
+            ForEach(shownRows) { row in
                 SessionRow(row: row) {
                     close()
                     model.open(row.session)
@@ -124,23 +129,24 @@ struct PanelView: View {
                     }
                 }
                 if case .paused(let until) = row.activity, let task = model.paused[row.id] {
-                    Toggle("Continue at \(AppModel.clock(until))", isOn: Binding(get: { task.isChosen }, set: { model.choose(row.id, $0) }))
+                    Toggle("Continue at \(AppModel.clock(until))", isOn: Binding(get: { model.continues(task) }, set: { model.choose(row.id, $0) }))
                         .toggleStyle(.checkbox)
                         .disabled(model.settings.afterLimit == .all)
                         .padding(.leading, 19)
                         .padding(.bottom, 4)
                 }
             }
-            if model.rows.count > Self.shownSessions {
-                Text("\(model.rows.count - Self.shownSessions) more").font(.caption).foregroundStyle(.secondary)
+            if model.rows.count > shownRows.count {
+                Text("\(model.rows.count - shownRows.count) more").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(model.closedTasks, id: \.id) { id, task in
-                Toggle("Continue \(task.name) at \(AppModel.clock(task.resetsAt))", isOn: Binding(get: { task.isChosen }, set: { model.choose(id, $0) }))
+                Toggle("Continue \(task.name) at \(AppModel.clock(task.resetsAt))", isOn: Binding(get: { model.continues(task) }, set: { model.choose(id, $0) }))
                     .toggleStyle(.checkbox)
+                    .disabled(model.settings.afterLimit == .all)
                     .lineLimit(1)
                     .padding(.vertical, 3)
             }
-            if model.paused.values.contains(where: \.isChosen) {
+            if model.paused.values.contains(where: model.continues) {
                 Text(model.wakeAllowed ? "The Mac wakes for this. If Claude needs approval, it stops and waits for you."
                                        : "The Mac has to be awake then. Settings > Claude can let it wake up.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
