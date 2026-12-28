@@ -10,6 +10,7 @@ enum AIWorkApp {
             let app = NSApplication.shared
             #if DEBUG
             if let folder = Pictures.requestedFolder { return Pictures.save(to: folder) }
+            if let folder = AppIcon.requestedFolder { return try! AppIcon.save(to: folder) }
             #endif
             let delegate = AppDelegate()
             Self.delegate = delegate  // NSApplication holds its delegate weakly
